@@ -11,5 +11,6 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Steamless.API\Steamless.API.csproj" />
     <ProjectReference Include="..\..\src\Steamless.Unpacker.Common\Steamless.Unpacker.Common.csproj" />
+    <ProjectReference Include="..\..\src\Steamless.Host\Steamless.Host.csproj" />
   </ItemGroup>
 </Project>
