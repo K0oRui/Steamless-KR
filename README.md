@@ -26,12 +26,12 @@ Steamless-KR keeps the unpacker design and the stub research of the original pro
 ## Features
 
 - Unpacks SteamStub 1.0, 2.0 and 2.1 in their 32-bit form, and 3.0 and 3.1 in both 32-bit and 64-bit builds. Automatic mode tries each unpacker in turn and stops at the first that claims the file.
-- Accepts a single executable or a whole folder. Folder input walks every `.exe` it finds, skips anything it already unpacked, and reports a total at the end.
+- Accepts several files or folders in one run, picked or dropped onto the window. A folder walks every `.exe` it finds, skips anything it already unpacked, and reports a total at the end.
 - Lets you pin the layout yourself. The plugin picker has one entry per variant, with 3.0 and 3.1 listed separately.
 - Streams progress to the log and lets you cancel a run. Work happens off the UI thread, so the window stays responsive on large files.
 - Checks section sizes, alignments and stub-controlled offsets before it allocates or copies anything, so a damaged file fails with a message instead of taking the app down.
 - Never leaves a half-written output. The unpacked file is built in a temporary file and moved into place only after the write succeeds.
-- Reports without touching anything. `--detect` prints the PE flavour, whether a `.bind` section exists, and which plugins claim the file, which is useful when you just want to identify a stub.
+- Reports without touching anything. `--detect` prints the PE flavour, whether a `.bind` section exists, whether it is empty, and which plugins claim the file, which is useful when you just want to identify a stub.
 
 ## Supported variants
 
@@ -47,7 +47,7 @@ Version numbers are not official. They are labels the project assigns to major c
 
 ## Using the desktop app
 
-Start `Steamless.exe`. Browse to a file or a folder, leave the plugin on Automatic unless you know the variant, then press Unpack. The log fills in as the unpacker works and the button turns into Cancel for as long as a run is active. Results land beside their source file.
+Start `Steamless.exe`. Drag a file or folder onto the window, or browse to one, leave the plugin on Automatic unless you know the variant, then press Unpack. Files are read by content, so an extension other than `.exe` does not stop one from unpacking. The log fills in as the unpacker works and the button turns into Cancel for as long as a run is active. Results land beside their source file.
 
 The options panel exposes the same settings the command line takes, with a tooltip on each one:
 
@@ -81,7 +81,7 @@ Steamless.CLI.exe --dumppayload --dumpdrmp "C:\Games\MyGame"
 
 | Option | Effect |
 |---|---|
-| `--detect` | Report the bitness, the `.bind` section and the matching plugins, without unpacking. |
+| `--detect` | Report the bitness, the `.bind` section and the matching plugins, without unpacking. An empty `.bind` is called out, since a packer can keep the section header without the stub body. |
 | `--quiet` | Hide debug messages. |
 | `--keepbind` | Keep the `.bind` section in the unpacked file. |
 | `--keepstub` | Keep the DOS stub in the unpacked file. |
