@@ -6,12 +6,19 @@
  *
  * By using Steamless, you agree to the above license and its terms.
  -->
+<!--
+    The client area stays inside the window frame. Extending it makes Avalonia carve an 8px
+    resize band out of the client edge, and that band sits on top of the page scroll bar, so
+    the bar cannot be grabbed or dragged. Resizing is started from the edge bands in the code
+    behind instead, which leaves the scroll bar receiving its own input.
+-->
 <shadui:Window x:Class="Steamless.View.MainWindow"
         xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:shadui="clr-namespace:ShadUI;assembly=ShadUI"
         xmlns:controls="using:Steamless.Controls"
         xmlns:converters="using:Steamless.Converters"
+        xmlns:media="using:Avalonia.Media"
         xmlns:presentation="using:Steamless.Presentation"
         xmlns:view="using:Steamless.View"
         xmlns:vm="using:Steamless.ViewModel"
@@ -21,11 +28,14 @@
         Width="620" Height="720" MinWidth="560" MinHeight="620"
         WindowStartupLocation="CenterScreen"
         Background="#1E1E1E"
+        FontFamily="Segoe UI Variable Text, Segoe UI"
         BorderThickness="0"
         Opacity="0"
         UseLayoutRounding="True"
         RootCornerRadius="8"
+        TextOptions.TextRenderingMode="Antialias"
         IsTitleBarVisible="False"
+        ExtendClientAreaToDecorationsHint="False"
         TitleBarAnimationEnabled="False"
         Icon="avares://Steamless/Assets/steam.ico">
 
@@ -34,7 +44,11 @@
     </shadui:Window.Resources>
 
     <Border x:Name="ContentRoot" CornerRadius="8" BorderBrush="{StaticResource Border1Brush}" BorderThickness="1"
-            PointerPressed="ContentRoot_PointerPressed">
+            PointerPressed="ContentRoot_PointerPressed"
+            PointerMoved="ContentRoot_PointerMoved"
+            DragDrop.AllowDrop="True"
+            DragDrop.DragOver="ContentRoot_DragOver"
+            DragDrop.Drop="ContentRoot_Drop">
         <Border.Background>
             <LinearGradientBrush StartPoint="50%,0%" EndPoint="50%,100%">
                 <GradientStop Color="#3A266E" Offset="0" />
@@ -56,38 +70,35 @@
 
                 <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4"
                             Margin="0,0,12,0" VerticalAlignment="Center">
-                    <Button Classes="caption" Command="{Binding ToggleAboutViewCommand}"
-                            ToolTip.Tip="About Steamless-KR" AutomationProperties.Name="About Steamless-KR">
-                        <LucideIcon Kind="Info" Size="14" StrokeWidth="1.8"
+                    <Button Classes="caption muted" Command="{Binding ToggleAboutViewCommand}"
+                            AutomationProperties.Name="About Steamless-KR">
+                        <LucideIcon Kind="Info" Size="16" StrokeWidth="2.1"
                                     Foreground="{Binding $parent[Button].Foreground}" />
                     </Button>
 
                     <Border Width="1" Height="16" Margin="4,0" Background="{StaticResource Border2Brush}" />
 
                     <Button Classes="caption" Click="Minimize_Click"
-                            ToolTip.Tip="Minimize" AutomationProperties.Name="Minimize">
-                        <LucideIcon Kind="Minus" Size="12" StrokeWidth="2"
+                            AutomationProperties.Name="Minimize">
+                        <LucideIcon Kind="Minus" Size="14" StrokeWidth="1.7"
                                     Foreground="{Binding $parent[Button].Foreground}" />
                     </Button>
 
-                    <Button Classes="caption" Click="Maximize_Click"
-                            ToolTip.Tip="Maximize" AutomationProperties.Name="Maximize">
+                    <Button Classes="caption muted" Click="Maximize_Click"
+                            AutomationProperties.Name="Maximize">
                         <Panel>
-                            <LucideIcon x:Name="MaximizeIcon" Kind="Square" Size="12" StrokeWidth="2"
+                            <LucideIcon x:Name="MaximizeIcon" Kind="Square" Size="12" StrokeWidth="2.8"
                                         Foreground="{Binding $parent[Button].Foreground}" />
-                            <!-- Mirrored copy: Windows draws restore with the back window at the top-right. -->
-                            <LucideIcon x:Name="RestoreIcon" Kind="Copy" Size="12" StrokeWidth="2" IsVisible="False"
-                                        Foreground="{Binding $parent[Button].Foreground}">
-                                <LucideIcon.RenderTransform>
-                                    <ScaleTransform ScaleX="-1" />
-                                </LucideIcon.RenderTransform>
-                            </LucideIcon>
+                            <!-- Front window at the bottom-left, back window at the top-right. -->
+                            <LucideIcon x:Name="RestoreIcon" Kind="Restore" Size="12" StrokeWidth="2.0"
+                                        Cap="{x:Static media:PenLineCap.Flat}" IsVisible="False"
+                                        Foreground="{Binding $parent[Button].Foreground}" />
                         </Panel>
                     </Button>
 
-                    <Button Classes="caption close" Click="Close_Click"
-                            ToolTip.Tip="Close" AutomationProperties.Name="Close">
-                        <LucideIcon Kind="X" Size="12" StrokeWidth="2"
+                    <Button Classes="caption close muted" Click="Close_Click"
+                            AutomationProperties.Name="Close">
+                        <LucideIcon Kind="X" Size="16" StrokeWidth="2.1"
                                     Foreground="{Binding $parent[Button].Foreground}" />
                     </Button>
                 </StackPanel>

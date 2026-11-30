@@ -34,6 +34,7 @@ namespace Steamless.View
     using Avalonia.Threading;
     using Avalonia.VisualTree;
     using Controls;
+    using Host.Model;
     using Steamless.ViewModel;
     using System;
     using System.Collections.Specialized;
@@ -44,12 +45,37 @@ namespace Steamless.View
     /// </summary>
     public partial class MainView : UserControl
     {
+        private readonly double m_FieldHeight;
         private MainWindowViewModel m_ViewModel;
         private bool m_ScrollPending;
+        private bool m_InputLayoutPending;
+
+        /// <summary>
+        /// Where the swap is heading. The Height property itself reads the animated value mid
+        /// fold, so the log fit needs the target or it would size against the frame.
+        /// </summary>
+        private double m_InputSwapTarget;
 
         public MainView()
         {
             this.InitializeComponent();
+
+            this.m_FieldHeight = this.InputSwap.Height;
+            this.m_InputSwapTarget = this.m_FieldHeight;
+
+            // The log takes the height the sections above leave. A star row cannot do that here:
+            // a scroll viewer measures its content with unlimited space, so the row would hand
+            // the log its full content height instead.
+            this.SectionScroll.SizeChanged += (_, _) => this.FitLog(animate: false);
+            this.Loaded += (_, _) =>
+            {
+                this.UpdateInputSwap();
+                this.FitLog();
+
+                // The first fit can run before the viewer reports a viewport; one post-layout
+                // pass covers that, so a fresh window never keeps the log at its floor.
+                Dispatcher.UIThread.Post(() => this.FitLog(), DispatcherPriority.Background);
+            };
         }
 
         protected override void OnDataContextChanged(EventArgs e)
@@ -57,12 +83,21 @@ namespace Steamless.View
             base.OnDataContextChanged(e);
 
             if (this.m_ViewModel != null)
+            {
                 ((INotifyCollectionChanged)this.m_ViewModel.Log).CollectionChanged -= this.OnLogCollectionChanged;
+                ((INotifyCollectionChanged)this.m_ViewModel.Inputs).CollectionChanged -= this.OnInputsCollectionChanged;
+            }
 
             this.m_ViewModel = this.DataContext as MainWindowViewModel;
 
             if (this.m_ViewModel != null)
+            {
                 ((INotifyCollectionChanged)this.m_ViewModel.Log).CollectionChanged += this.OnLogCollectionChanged;
+                ((INotifyCollectionChanged)this.m_ViewModel.Inputs).CollectionChanged += this.OnInputsCollectionChanged;
+            }
+
+            this.UpdateInputSwap();
+            this.FitLog();
         }
 
         private void OnLogCollectionChanged(object sender, NotifyCollectionChangedEventArgs e)
@@ -83,17 +118,136 @@ namespace Steamless.View
             }, DispatcherPriority.Background);
         }
 
-        private void BrowseFile_Click(object sender, RoutedEventArgs e)
+        private void OnInputsCollectionChanged(object sender, NotifyCollectionChangedEventArgs e)
         {
-            FlyoutMotion.Close(this.BrowseButton);
+            if (this.m_InputLayoutPending)
+                return;
+
+            this.m_InputLayoutPending = true;
+            Dispatcher.UIThread.Post(() =>
+            {
+                this.m_InputLayoutPending = false;
+                this.UpdateInputSwap();
+                this.FitLog();
+            }, DispatcherPriority.Background);
+        }
+
+        /// <summary>
+        /// Moves the input area between the field and the card. The card is measured without the
+        /// swap's height limit, because the clip would otherwise cap its target at the height it is
+        /// growing from.
+        /// </summary>
+        private void UpdateInputSwap()
+        {
+            if (this.m_ViewModel == null)
+                return;
+
+            if (!this.m_ViewModel.IsMultiInput)
+            {
+                this.m_InputSwapTarget = this.m_FieldHeight;
+            }
+            else
+            {
+                var width = this.InputSwap.Bounds.Width;
+                if (width <= 0)
+                    return;
+
+                this.InputCard.Measure(new Size(width, double.PositiveInfinity));
+                this.m_InputSwapTarget = this.InputCard.DesiredSize.Height;
+            }
+
+            this.InputSwap.Height = this.m_InputSwapTarget;
+        }
+
+        private void FitLog(bool animate = true)
+        {
+            var viewport = this.SectionScroll.Viewport.Height;
+            if (viewport <= 0)
+                return;
+
+            var used = 0.0;
+
+            foreach (var child in this.SectionStack.Children)
+            {
+                if (child == this.LogGroup)
+                    continue;
+
+                var childHeight = child.Bounds.Height;
+
+                if (child == this.InputGroup)
+                    childHeight += this.m_InputSwapTarget - this.InputSwap.Bounds.Height;
+
+                used += childHeight + child.Margin.Top + child.Margin.Bottom;
+            }
+
+            var height = Math.Max(
+                this.LogGroup.MinHeight,
+                viewport - used - this.LogGroup.Margin.Top - this.LogGroup.Margin.Bottom);
+
+            var current = this.LogGroup.Height;
+
+            if (!double.IsNaN(current) && Math.Abs(current - height) <= 0.5)
+                return;
+
+            if (animate)
+            {
+                this.LogGroup.Height = height;
+                return;
+            }
+
+            // A live resize must not restart the height transition on every frame.
+            var transitions = this.LogGroup.Transitions;
+            this.LogGroup.Transitions = null;
+            this.LogGroup.Height = height;
+            this.LogGroup.Transitions = transitions;
+        }
+
+        private void RemoveInput_Click(object sender, RoutedEventArgs e)
+        {
+            if ((sender as Control)?.DataContext is InputItem item)
+                this.m_ViewModel?.RemoveInput(item);
+        }
+
+        private async void InputPath_LostFocus(object sender, RoutedEventArgs e)
+        {
+            if (this.m_ViewModel != null)
+                await this.m_ViewModel.CommitInputPathAsync();
+        }
+
+        private async void InputPath_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key != Key.Enter)
+                return;
+
+            e.Handled = true;
+
+            if (this.m_ViewModel != null)
+                await this.m_ViewModel.CommitInputPathAsync();
+        }
+
+        private void InputPicker_FileRequested(object sender, EventArgs e)
+        {
+            if (sender is InputPicker picker && picker.Owner != null)
+                this.PickFile(picker.Owner);
+        }
+
+        private void InputPicker_FolderRequested(object sender, EventArgs e)
+        {
+            if (sender is InputPicker picker && picker.Owner != null)
+                this.PickFolder(picker.Owner);
+        }
+
+        private void PickFile(Control flyoutOwner)
+        {
+            FlyoutMotion.Close(flyoutOwner);
 
             if (this.DataContext is MainWindowViewModel vm)
                 vm.SelectFileCommand.Execute(null);
         }
 
-        private void BrowseFolder_Click(object sender, RoutedEventArgs e)
+        private void PickFolder(Control flyoutOwner)
         {
-            FlyoutMotion.Close(this.BrowseButton);
+            FlyoutMotion.Close(flyoutOwner);
 
             if (this.DataContext is MainWindowViewModel vm)
                 vm.SelectFolderCommand.Execute(null);

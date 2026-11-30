@@ -37,29 +37,27 @@ namespace Steamless.Converters
     {
         internal sealed class Entry
         {
-            public Entry(IconKind icon, IBrush brush, string tooltip)
+            public Entry(IconKind icon, IBrush brush)
             {
                 this.Icon = icon;
                 this.Brush = brush;
-                this.Tooltip = tooltip;
             }
 
             public IconKind Icon { get; }
 
             public IBrush Brush { get; }
 
-            public string Tooltip { get; }
         }
 
-        private static readonly Entry Information = new Entry(IconKind.Info, new SolidColorBrush(Color.Parse("#C6CBD4")), "Information");
+        private static readonly Entry Information = new Entry(IconKind.Info, new SolidColorBrush(Color.Parse("#C6CBD4")));
 
-        private static readonly Entry Success = new Entry(IconKind.CircleCheck, new SolidColorBrush(Color.Parse("#9FD36A")), "Success");
+        private static readonly Entry Success = new Entry(IconKind.CircleCheck, new SolidColorBrush(Color.Parse("#9FD36A")));
 
-        private static readonly Entry Warning = new Entry(IconKind.TriangleExclamationPoint, new SolidColorBrush(Color.Parse("#E0AE5A")), "Warning");
+        private static readonly Entry Warning = new Entry(IconKind.TriangleExclamationPoint, new SolidColorBrush(Color.Parse("#E0AE5A")));
 
-        private static readonly Entry Error = new Entry(IconKind.CircleX, new SolidColorBrush(Color.Parse("#E06C75")), "Error");
+        private static readonly Entry Error = new Entry(IconKind.CircleX, new SolidColorBrush(Color.Parse("#E06C75")));
 
-        private static readonly Entry Debug = new Entry(IconKind.Bug, new SolidColorBrush(Color.Parse("#7E899B")), "Debug");
+        private static readonly Entry Debug = new Entry(IconKind.Bug, new SolidColorBrush(Color.Parse("#7E899B")));
 
         public static Entry For(object value)
         {

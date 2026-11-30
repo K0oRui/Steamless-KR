@@ -39,12 +39,16 @@ namespace Steamless.Controls
     /// <summary>
     /// Fades the top and bottom edges of a scroll viewer while there is more to scroll in that
     /// direction. Any scroll viewer gets the behaviour by setting the attached property; the
-    /// gradient rebuild and the tween stay here.
+    /// gradient rebuild and the tween stay here. The band is measured in pixels, so a short list
+    /// and a tall page fade the same strip instead of a share of themselves.
     /// </summary>
     public static class ScrollFade
     {
         public static readonly AttachedProperty<bool> IsEnabledProperty =
             AvaloniaProperty.RegisterAttached<ScrollViewer, bool>("IsEnabled", typeof(ScrollFade));
+
+        public static readonly AttachedProperty<double> BandProperty =
+            AvaloniaProperty.RegisterAttached<ScrollViewer, double>("Band", typeof(ScrollFade), 32);
 
         private static readonly ConditionalWeakTable<ScrollViewer, FadeState> States = new();
 
@@ -58,6 +62,16 @@ namespace Steamless.Controls
             return viewer.GetValue(IsEnabledProperty);
         }
 
+        public static void SetBand(ScrollViewer viewer, double value)
+        {
+            viewer.SetValue(BandProperty, value);
+        }
+
+        public static double GetBand(ScrollViewer viewer)
+        {
+            return viewer.GetValue(BandProperty);
+        }
+
         static ScrollFade()
         {
             IsEnabledProperty.Changed.AddClassHandler<ScrollViewer>((viewer, args) =>
@@ -66,6 +80,12 @@ namespace Steamless.Controls
                     Attach(viewer);
                 else
                     Detach(viewer);
+            });
+
+            BandProperty.Changed.AddClassHandler<ScrollViewer>((viewer, _) =>
+            {
+                if (States.TryGetValue(viewer, out var state))
+                    state.Update();
             });
         }
 
@@ -101,7 +121,6 @@ namespace Steamless.Controls
         /// </summary>
         private sealed class FadeState
         {
-            private const double Band = 0.07;
             private const double Ramp = 32;
 
             private readonly ScrollViewer m_Viewer;
@@ -142,7 +161,7 @@ namespace Steamless.Controls
                 this.m_Timer.Stop();
             }
 
-            private void Update()
+            public void Update()
             {
                 var maxOffset = this.m_Viewer.Extent.Height - this.m_Viewer.Viewport.Height;
                 if (maxOffset <= 1)
@@ -206,9 +225,11 @@ namespace Steamless.Controls
                     EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative)
                 };
 
+                var band = Math.Clamp(ScrollFade.GetBand(this.m_Viewer) / Math.Max(this.m_Viewer.Viewport.Height, 1), 0, 0.4);
+
                 brush.GradientStops.Add(new GradientStop(Edge(1 - this.m_Top), 0));
-                brush.GradientStops.Add(new GradientStop(Colors.White, Band));
-                brush.GradientStops.Add(new GradientStop(Colors.White, 1 - Band));
+                brush.GradientStops.Add(new GradientStop(Colors.White, band));
+                brush.GradientStops.Add(new GradientStop(Colors.White, 1 - band));
                 brush.GradientStops.Add(new GradientStop(Edge(1 - this.m_Bottom), 1));
 
                 this.m_Viewer.OpacityMask = brush;

@@ -37,10 +37,12 @@ namespace Steamless.ViewModel
     using Avalonia.Threading;
     using CommunityToolkit.Mvvm.ComponentModel;
     using CommunityToolkit.Mvvm.Input;
+    using Host.Model;
     using Model;
     using System;
     using System.Collections.Generic;
     using System.Collections.ObjectModel;
+    using System.Collections.Specialized;
     using System.Diagnostics;
     using System.IO;
     using System.Linq;
@@ -55,6 +57,7 @@ namespace Steamless.ViewModel
         private readonly LoggingService m_LoggingService;
         private readonly LogFeed m_LogFeed;
         private readonly LogLines m_LogLines;
+        private readonly InputQueue m_InputQueue = new InputQueue();
 
         private UnpackSession m_Session;
 
@@ -77,8 +80,46 @@ namespace Steamless.ViewModel
         [ObservableProperty]
         [NotifyPropertyChangedFor(nameof(SelectedPlugin))]
         private int m_SelectedPluginIndex;
-        [ObservableProperty] private string m_InputPath;
         [ObservableProperty] private SteamlessOptions m_Options;
+        [ObservableProperty] private bool m_VerboseOutput;
+
+        public ReadOnlyObservableCollection<InputItem> Inputs => this.m_InputQueue.Items;
+
+        public string InputPath
+        {
+            get => this.Inputs.Count == 1 ? this.Inputs[0].Path : string.Empty;
+
+            set
+            {
+                if (string.IsNullOrWhiteSpace(value))
+                {
+                    if (this.Inputs.Count > 0)
+                        this.m_InputQueue.Clear();
+
+                    return;
+                }
+
+                if (this.Inputs.Count == 1 && string.Equals(this.Inputs[0].Path, value, StringComparison.Ordinal))
+                    return;
+
+                if (this.Inputs.Count == 1)
+                {
+                    this.m_InputQueue.ReplaceSingle(new InputItem(value, isFolder: false));
+                    return;
+                }
+
+                this.m_InputQueue.Clear();
+                this.m_InputQueue.Add(value, isFolder: false);
+            }
+        }
+
+        public bool IsMultiInput => this.m_InputQueue.IsMulti;
+
+        public bool IsSingleInput => !this.IsMultiInput;
+
+        public string InputCountText => this.m_InputQueue.CountText;
+
+        public string UnpackLabel => this.m_InputQueue.Label;
 
         /// <summary>
         /// The bindable lines the panel shows. The feed owns which lines exist; this list only
@@ -108,8 +149,10 @@ namespace Steamless.ViewModel
 
             this.State = ApplicationState.Initializing;
             this.Options = new SteamlessOptions();
-            this.InputPath = string.Empty;
+            this.VerboseOutput = this.Options.VerboseOutput;
             this.ShowAboutView = false;
+
+            ((INotifyCollectionChanged)this.Inputs).CollectionChanged += (_, _) => this.OnInputsChanged();
 
             this.m_LogFeed = new LogFeed(logService, () => this.Options.VerboseOutput, MaxLogEntries);
             this.m_LogLines = new LogLines(this.m_LogFeed, MainWindowViewModel.OnUiThread);
@@ -208,6 +251,11 @@ namespace Steamless.ViewModel
             this.State = ApplicationState.Closing;
         }
 
+        partial void OnVerboseOutputChanged(bool value)
+        {
+            this.Options.VerboseOutput = value;
+        }
+
         [RelayCommand]
         private void ToggleAboutView()
         {
@@ -232,17 +280,18 @@ namespace Steamless.ViewModel
 
             var files = await window.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
             {
-                AllowMultiple = false,
+                AllowMultiple = true,
+
                 FileTypeFilter = new[]
                 {
-                    new FilePickerFileType("Executable Files (*.exe)") { Patterns = new[] { "*.exe" } },
-                    new FilePickerFileType("All Files (*.*)") { Patterns = new[] { "*.*" } }
+                    new FilePickerFileType("All Files (*.*)") { Patterns = new[] { "*.*" } },
+                    new FilePickerFileType("Executable Files (*.exe)") { Patterns = new[] { "*.exe" } }
                 },
                 SuggestedStartLocation = await window.StorageProvider.TryGetFolderFromPathAsync(AppDomain.CurrentDomain.BaseDirectory)
             });
 
-            if (files.Count > 0)
-                this.InputPath = files[0].TryGetLocalPath();
+            await this.CommitInputPathAsync();
+            this.AddInputs(files.Select(file => (file.TryGetLocalPath(), false)));
         }
 
         [RelayCommand]
@@ -258,14 +307,61 @@ namespace Steamless.ViewModel
                 SuggestedStartLocation = await window.StorageProvider.TryGetFolderFromPathAsync(AppDomain.CurrentDomain.BaseDirectory)
             });
 
-            if (folders.Count > 0)
-                this.InputPath = folders[0].TryGetLocalPath();
+            await this.CommitInputPathAsync();
+            this.AddInputs(folders.Select(folder => (folder.TryGetLocalPath(), true)));
+        }
+
+        public void AddInputs(IEnumerable<(string Path, bool IsFolder)> paths)
+        {
+            if (paths == null)
+                return;
+
+            this.m_InputQueue.AddRange(paths);
+        }
+
+        public async Task CommitInputPathAsync()
+        {
+            if (this.Inputs.Count != 1 || this.Inputs[0].IsFolder)
+                return;
+
+            var path = this.Inputs[0].Path;
+            var isFolder = await Task.Run(() => Directory.Exists(path));
+            if (!isFolder)
+                return;
+
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                if (this.Inputs.Count == 1 && string.Equals(this.Inputs[0].Path, path, StringComparison.Ordinal))
+                    this.m_InputQueue.ReplaceSingle(new InputItem(path, isFolder: true));
+            });
+        }
+
+        public void RemoveInput(InputItem item)
+        {
+            this.m_InputQueue.Remove(item);
+        }
+
+        private void OnInputsChanged()
+        {
+            this.OnPropertyChanged(nameof(this.InputPath));
+            this.OnPropertyChanged(nameof(this.IsMultiInput));
+            this.OnPropertyChanged(nameof(this.IsSingleInput));
+            this.OnPropertyChanged(nameof(this.InputCountText));
+            this.OnPropertyChanged(nameof(this.UnpackLabel));
+        }
+
+        [RelayCommand]
+        private void ClearInputs()
+        {
+            this.m_InputQueue.Clear();
         }
 
         [RelayCommand]
         private async Task UnpackFileAsync()
         {
-            if (string.IsNullOrWhiteSpace(this.InputPath))
+            await this.CommitInputPathAsync();
+
+            if (this.Inputs.Count == 0)
             {
                 this.m_LogFeed.Add("Select a file or folder first.", LogMessageType.Warning);
                 return;
@@ -278,7 +374,7 @@ namespace Steamless.ViewModel
                 return;
             }
 
-            await this.m_Runner.RunAsync(new[] { this.InputPath }, selection, this.Options);
+            await this.m_Runner.RunAsync(this.Inputs.Select(item => item.Path).ToArray(), selection, this.Options);
         }
 
         [RelayCommand]

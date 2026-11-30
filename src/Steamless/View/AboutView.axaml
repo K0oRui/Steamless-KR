@@ -84,7 +84,7 @@
                     <controls:CollapsibleSection Header="Credits" Description="People and projects behind this fork"
                                                  Margin="0,16,0,0">
                         <controls:CollapsibleSection.Icon>
-                            <LucideIcon Kind="Users" Size="16" StrokeWidth="1.8" Foreground="{StaticResource IconBrush}" />
+                            <LucideIcon Kind="Users" Size="20" StrokeWidth="2" Foreground="{StaticResource IconBrush}" />
                         </controls:CollapsibleSection.Icon>
                         <StackPanel>
                             <Border Height="1" Background="{StaticResource Border2Brush}" Margin="16,0" />
@@ -110,7 +110,7 @@
                     <controls:CollapsibleSection Header="License and legal" Description="Terms, warranty, and trademarks"
                                                  Margin="0,16,0,0">
                         <controls:CollapsibleSection.Icon>
-                            <LucideIcon Kind="Gavel" Size="16" StrokeWidth="1.8" Foreground="{StaticResource IconBrush}" />
+                            <LucideIcon Kind="Gavel" Size="20" StrokeWidth="2" Foreground="{StaticResource IconBrush}" />
                         </controls:CollapsibleSection.Icon>
                         <StackPanel>
                             <Border Height="1" Background="{StaticResource Border2Brush}" Margin="16,0" />

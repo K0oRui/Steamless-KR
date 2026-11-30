@@ -26,6 +26,7 @@
 namespace Steamless
 {
     using System;
+    using System.ComponentModel;
     using System.Diagnostics;
     using System.IO;
     using System.IO.Pipes;
@@ -35,6 +36,7 @@ namespace Steamless
     using Avalonia.Controls;
     using Avalonia.Logging;
     using Avalonia.Threading;
+    using Host;
 
     /// <summary>
     /// Keeps the app to one process per desktop session. A second launch asks the running
@@ -49,11 +51,7 @@ namespace Steamless
         private static Mutex? s_Mutex;
         private static bool s_Reported;
 
-        /// <summary>
-        /// Takes ownership of the instance. Returns false when another process already has it,
-        /// after telling that process to raise its window.
-        /// </summary>
-        public static bool TryAcquire()
+        public static bool TryAcquire(string[] args)
         {
             var created = false;
 
@@ -68,7 +66,7 @@ namespace Steamless
 
             if (!created)
             {
-                SignalRunningInstance();
+                SignalRunningInstance(args);
                 s_Mutex?.Dispose();
                 s_Mutex = null;
                 return false;
@@ -77,8 +75,7 @@ namespace Steamless
             return true;
         }
 
-        /// <summary>Starts listening for later launches and binds them to the main window.</summary>
-        public static void Listen(Window window)
+        public static void Listen(Window window, Action<string[]>? onArgs = null)
         {
             _ = Task.Run(async () =>
             {
@@ -90,7 +87,26 @@ namespace Steamless
                             ActivateName, PipeDirection.In, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
 
                         await server.WaitForConnectionAsync().ConfigureAwait(false);
-                        Dispatcher.UIThread.Post(() => BringToFront(window));
+
+                        string[] args;
+
+                        try
+                        {
+                            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+                            args = await ActivationPayload.ReadAsync(server, timeout.Token).ConfigureAwait(false);
+                        }
+                        catch (Exception ex) when (ex is InvalidDataException or OperationCanceledException or IOException)
+                        {
+                            args = Array.Empty<string>();
+                        }
+
+                        Dispatcher.UIThread.Post(() =>
+                        {
+                            if (args.Length > 0)
+                                onArgs?.Invoke(args);
+
+                            SingleInstance.BringToFront(window);
+                        });
                     }
                     catch (Exception ex)
                     {
@@ -116,19 +132,43 @@ namespace Steamless
                 ?.Log(typeof(SingleInstance), "The activation listener hit an unexpected error and keeps retrying. {Detail}", detail);
         }
 
-        private static void SignalRunningInstance()
+        private static void SignalRunningInstance(string[] args)
         {
-            try
-            {
-                if (OperatingSystem.IsWindows())
-                    AllowForeground();
+            var hasArgs = args != null && args.Length > 0;
+            var deadline = hasArgs ? 5000 : 400;
+            var watch = Stopwatch.StartNew();
 
-                using var client = new NamedPipeClientStream(".", ActivateName, PipeDirection.Out);
-                client.Connect(400);
-            }
-            catch (Exception ex) when (ex is TimeoutException or IOException or UnauthorizedAccessException)
+            if (OperatingSystem.IsWindows())
             {
-                // The running instance cannot be told, but it still keeps the single slot.
+                try
+                {
+                    AllowForeground();
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or Win32Exception or NotSupportedException)
+                {
+                }
+            }
+
+            while (true)
+            {
+                try
+                {
+                    using var client = new NamedPipeClientStream(".", ActivateName, PipeDirection.Out);
+                    client.Connect(250);
+                    ActivationPayload.Write(client, args);
+                    return;
+                }
+                catch (Exception ex) when (ex is TimeoutException or IOException)
+                {
+                    if (watch.ElapsedMilliseconds >= deadline)
+                        return;
+
+                    Thread.Sleep(100);
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    return;
+                }
             }
         }
 
@@ -152,7 +192,9 @@ namespace Steamless
 
         private static void BringToFront(Window window)
         {
-            if (window.WindowState == WindowState.Minimized)
+            var minimized = window.WindowState == WindowState.Minimized;
+
+            if (minimized)
                 window.WindowState = WindowState.Normal;
 
             window.Show();
@@ -165,7 +207,11 @@ namespace Steamless
             if (handle == IntPtr.Zero)
                 return;
 
-            _ = ShowWindow(handle, SwRestore);
+            // Only a minimized window needs SW_RESTORE. Using it on a maximized window would
+            // shrink it back to its normal size.
+            if (minimized)
+                _ = ShowWindow(handle, SwRestore);
+
             _ = SetForegroundWindow(handle);
         }
 
