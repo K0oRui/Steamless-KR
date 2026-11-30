@@ -51,7 +51,10 @@ namespace Steamless.Controls
             TextElement.ForegroundProperty.AddOwner<LucideIcon>();
 
         public static readonly StyledProperty<double> StrokeWidthProperty =
-            AvaloniaProperty.Register<LucideIcon, double>(nameof(StrokeWidth), 1.8);
+            AvaloniaProperty.Register<LucideIcon, double>(nameof(StrokeWidth), 2.0);
+
+        public static readonly StyledProperty<PenLineCap> CapProperty =
+            AvaloniaProperty.Register<LucideIcon, PenLineCap>(nameof(Cap), PenLineCap.Round);
 
         public static readonly StyledProperty<IconKind> KindProperty =
             AvaloniaProperty.Register<LucideIcon, IconKind>(nameof(Kind));
@@ -77,6 +80,13 @@ namespace Steamless.Controls
             set => this.SetValue(StrokeWidthProperty, value);
         }
 
+        /// <summary>How open line ends are finished. Flat ends keep a line from poking past its end point.</summary>
+        public PenLineCap Cap
+        {
+            get => this.GetValue(CapProperty);
+            set => this.SetValue(CapProperty, value);
+        }
+
         public IconKind Kind
         {
             get => this.GetValue(KindProperty);
@@ -89,7 +99,8 @@ namespace Steamless.Controls
                 KindProperty,
                 SizeProperty,
                 ForegroundProperty,
-                StrokeWidthProperty);
+                StrokeWidthProperty,
+                CapProperty);
 
             AffectsMeasure<LucideIcon>(SizeProperty);
         }
@@ -100,19 +111,20 @@ namespace Steamless.Controls
             {
                 this.m_Geometry = LucideIcon.GeometryFor(this.Kind);
             }
-            else if (change.Property == ForegroundProperty || change.Property == StrokeWidthProperty)
+            else if (change.Property == ForegroundProperty || change.Property == StrokeWidthProperty || change.Property == CapProperty)
             {
                 var brush = this.Foreground;
                 var width = this.StrokeWidth;
 
                 if (this.m_Stroke == null)
                 {
-                    this.m_Stroke = new Pen(brush, width, null, PenLineCap.Round, PenLineJoin.Round);
+                    this.m_Stroke = new Pen(brush, width, null, this.Cap, PenLineJoin.Round);
                 }
                 else
                 {
                     this.m_Stroke.Brush = brush;
                     this.m_Stroke.Thickness = width;
+                    this.m_Stroke.LineCap = this.Cap;
                 }
             }
 
@@ -134,7 +146,7 @@ namespace Steamless.Controls
             base.OnAttachedToVisualTree(e);
 
             if (this.m_Stroke == null && this.Foreground != null)
-                this.m_Stroke = new Pen(this.Foreground, this.StrokeWidth, null, PenLineCap.Round, PenLineJoin.Round);
+                this.m_Stroke = new Pen(this.Foreground, this.StrokeWidth, null, this.Cap, PenLineJoin.Round);
 
             this.m_Geometry ??= LucideIcon.GeometryFor(this.Kind);
         }
@@ -171,7 +183,7 @@ namespace Steamless.Controls
         Info,
         Minus,
         Square,
-        Copy,
+        Restore,
         X,
         File,
         Folder,

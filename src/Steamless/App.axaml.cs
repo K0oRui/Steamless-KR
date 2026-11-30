@@ -30,7 +30,12 @@ namespace Steamless
     using Avalonia;
     using Avalonia.Controls.ApplicationLifetimes;
     using Avalonia.Markup.Xaml;
+    using Avalonia.Threading;
+    using Host;
     using Steamless.API.Services;
+    using System;
+    using System.Collections.Generic;
+    using System.Threading.Tasks;
     using ViewModel;
     using View;
 
@@ -57,10 +62,29 @@ namespace Steamless
                 App.ViewModel = new MainWindowViewModel(loggingService);
 
                 desktop.MainWindow = new MainWindow();
-                SingleInstance.Listen(desktop.MainWindow);
+                SingleInstance.Listen(desktop.MainWindow, args => _ = App.AddLaunchPathsAsync(args));
+                _ = App.AddLaunchPathsAsync(desktop.Args ?? Array.Empty<string>());
             }
 
             base.OnFrameworkInitializationCompleted();
+        }
+
+        public static async Task AddLaunchPathsAsync(IEnumerable<string> paths)
+        {
+            if (paths == null)
+                return;
+
+            var entries = await Task.Run(() => LaunchInputs.Classify(paths));
+            if (entries.Length == 0)
+                return;
+
+            try
+            {
+                await Dispatcher.UIThread.InvokeAsync(() => App.ViewModel?.AddInputs(entries));
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or OperationCanceledException)
+            {
+            }
         }
     }
 }

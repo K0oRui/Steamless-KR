@@ -33,7 +33,7 @@ namespace Steamless.Converters
 
     /// <summary>
     /// Turns a log level into the part of its presentation a binding asks for. The parameter is
-    /// "Icon", "Brush" or "Tooltip"; the table behind it is <see cref="LogMessageTypePresentation"/>.
+    /// "Icon" or "Brush"; the table behind it is <see cref="LogMessageTypePresentation"/>.
     /// </summary>
     public class LogMessageTypeConverter : IValueConverter
     {
@@ -45,7 +45,6 @@ namespace Steamless.Converters
             {
                 "Icon" => entry.Icon,
                 "Brush" => entry.Brush,
-                "Tooltip" => entry.Tooltip,
                 _ => entry,
             };
         }

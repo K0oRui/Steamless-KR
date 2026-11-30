@@ -33,7 +33,7 @@ namespace Steamless
         [STAThread]
         public static void Main(string[] args)
         {
-            if (!SingleInstance.TryAcquire())
+            if (!SingleInstance.TryAcquire(args))
                 return;
 
             BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);

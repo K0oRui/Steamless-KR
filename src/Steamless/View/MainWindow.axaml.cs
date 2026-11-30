@@ -28,11 +28,13 @@ namespace Steamless.View
     using Avalonia.Controls.Primitives;
     using Avalonia.Input;
     using Avalonia.Interactivity;
+    using Avalonia.Platform.Storage;
     using Avalonia.Threading;
     using Avalonia.VisualTree;
     using Steamless.Presentation;
     using Steamless.ViewModel;
     using System;
+    using System.Collections.Generic;
     using System.ComponentModel;
     using System.Runtime.InteropServices;
 
@@ -41,6 +43,16 @@ namespace Steamless.View
         public MainWindow()
         {
             this.InitializeComponent();
+
+            this.ContentRoot.AddHandler(PointerPressedEvent, this.OnContentRootEdgeTunnel, RoutingStrategies.Tunnel);
+
+            // ShadUI widens the thumb only while the pointer is inside the scroller. A thumb
+            // drag captures the pointer and leaves the scroller, which narrows the bar under the
+            // finger; pin the wide state for as long as the thumb is held.
+            this.AddHandler(PointerPressedEvent, this.OnScrollBarThumbPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
+            this.AddHandler(PointerReleasedEvent, this.OnScrollBarThumbReleased, RoutingStrategies.Tunnel, handledEventsToo: true);
+            this.AddHandler(PointerCaptureLostEvent, this.OnScrollBarCaptureLost, RoutingStrategies.Bubble, handledEventsToo: true);
+
             this.DataContext = App.ViewModel;
             App.ViewModel.PropertyChanged += this.OnViewModelPropertyChanged;
 
@@ -50,6 +62,41 @@ namespace Steamless.View
             // A fast start can reach the main state before this window subscribes.
             if (App.ViewModel.ShowMainView)
                 this.CreateMainView();
+        }
+
+        private ScrollBar? m_PinnedScrollBar;
+
+        private void OnScrollBarThumbPressed(object? sender, PointerPressedEventArgs e)
+        {
+            if ((e.Source as Visual)?.FindAncestorOfType<Thumb>(true) is not { } thumb)
+                return;
+
+            var bar = thumb.FindAncestorOfType<ScrollBar>(true);
+            if (bar == null || bar == this.m_PinnedScrollBar)
+                return;
+
+            this.ReleasePinnedScrollBar();
+            this.m_PinnedScrollBar = bar;
+            bar.SetValue(ScrollBar.AllowAutoHideProperty, true);
+        }
+
+        private void OnScrollBarThumbReleased(object? sender, PointerReleasedEventArgs e)
+        {
+            this.ReleasePinnedScrollBar();
+        }
+
+        private void OnScrollBarCaptureLost(object? sender, PointerCaptureLostEventArgs e)
+        {
+            this.ReleasePinnedScrollBar();
+        }
+
+        private void ReleasePinnedScrollBar()
+        {
+            if (this.m_PinnedScrollBar is { } bar)
+            {
+                bar.ClearValue(ScrollBar.AllowAutoHideProperty);
+                this.m_PinnedScrollBar = null;
+            }
         }
 
         private void OnWindowOpened(object? sender, EventArgs e)
@@ -164,15 +211,141 @@ namespace Steamless.View
                 this.RestoreIcon.IsVisible = maximized;
         }
 
+        private const double ResizeBorderDips = 5;
+
+        /// <summary>
+        /// The right edge gets a narrower band: the page scroll bar runs along it, and only the
+        /// outer few pixels can go to resizing without taking the bar's own presses.
+        /// </summary>
+        private const double EastResizeBorder = 3;
+
+        private static readonly Cursor WestEastCursor = new Cursor(StandardCursorType.SizeWestEast);
+        private static readonly Cursor NorthSouthCursor = new Cursor(StandardCursorType.SizeNorthSouth);
+        private static readonly Cursor NorthWestSouthEastCursor = new Cursor(StandardCursorType.TopLeftCorner);
+        private static readonly Cursor NorthEastSouthWestCursor = new Cursor(StandardCursorType.TopRightCorner);
+
         private void ContentRoot_PointerPressed(object? sender, PointerPressedEventArgs e)
         {
             if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
                 return;
 
+            // The window keeps its client area inside the frame, so the frame hands out no resize
+            // border and the app has to start the drag from the edge band itself.
+            var edge = this.GetResizeEdge(e.GetPosition(this));
+            if (edge != null)
+            {
+                this.BeginResizeDrag(edge.Value, e);
+                e.Handled = true;
+                return;
+            }
+
             if ((e.Source as Visual)?.FindAncestorOfType<TextBox>(true) != null)
                 return;
 
             this.FocusManager?.Focus(null, NavigationMethod.Unspecified, KeyModifiers.None);
+        }
+
+        private void OnContentRootEdgeTunnel(object? sender, PointerPressedEventArgs e)
+        {
+            if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+                return;
+
+            if ((e.Source as Visual)?.FindAncestorOfType<ScrollBar>(true) != null)
+                return;
+
+            var edge = this.GetResizeEdge(e.GetPosition(this));
+            if (edge is not (WindowEdge.East or WindowEdge.NorthEast or WindowEdge.SouthEast))
+                return;
+
+            this.BeginResizeDrag(edge.Value, e);
+            e.Handled = true;
+        }
+
+        private void ContentRoot_PointerMoved(object? sender, PointerEventArgs e)
+        {
+            if ((e.Source as Visual)?.FindAncestorOfType<ScrollBar>(true) != null)
+            {
+                this.UpdateEdgeCursor(null);
+                return;
+            }
+
+            this.UpdateEdgeCursor(this.GetResizeEdge(e.GetPosition(this)));
+        }
+
+        private WindowEdge? GetResizeEdge(Point position)
+        {
+            var bounds = this.Bounds;
+            if (bounds.Width <= 0 || bounds.Height <= 0)
+                return null;
+
+            var west = position.X <= ResizeBorderDips;
+            var east = position.X >= bounds.Width - EastResizeBorder;
+            var north = position.Y <= ResizeBorderDips;
+            var south = position.Y >= bounds.Height - ResizeBorderDips;
+
+            if (north && west)
+                return WindowEdge.NorthWest;
+            if (north && east)
+                return WindowEdge.NorthEast;
+            if (south && west)
+                return WindowEdge.SouthWest;
+            if (south && east)
+                return WindowEdge.SouthEast;
+            if (west)
+                return WindowEdge.West;
+            if (east)
+                return WindowEdge.East;
+            if (north)
+                return WindowEdge.North;
+            if (south)
+                return WindowEdge.South;
+
+            return null;
+        }
+
+        private void UpdateEdgeCursor(WindowEdge? edge)
+        {
+            var cursor = edge switch
+            {
+                WindowEdge.NorthWest or WindowEdge.SouthEast => MainWindow.NorthWestSouthEastCursor,
+                WindowEdge.NorthEast or WindowEdge.SouthWest => MainWindow.NorthEastSouthWestCursor,
+                WindowEdge.West or WindowEdge.East => MainWindow.WestEastCursor,
+                WindowEdge.North or WindowEdge.South => MainWindow.NorthSouthCursor,
+                _ => null
+            };
+
+            if (!ReferenceEquals(this.Cursor, cursor))
+                this.Cursor = cursor;
+        }
+
+        private void ContentRoot_DragOver(object? sender, DragEventArgs e)
+        {
+            e.DragEffects = e.DataTransfer.Contains(DataFormat.File) ? DragDropEffects.Copy : DragDropEffects.None;
+            e.Handled = true;
+        }
+
+        private async void ContentRoot_Drop(object? sender, DragEventArgs e)
+        {
+            e.Handled = true;
+
+            var items = e.DataTransfer.TryGetFiles();
+            if (items == null)
+                return;
+
+            var paths = new List<(string Path, bool IsFolder)>();
+
+            foreach (var item in items)
+            {
+                var path = item.TryGetLocalPath();
+                if (!string.IsNullOrEmpty(path))
+                    paths.Add((path, item is IStorageFolder));
+            }
+
+            if (this.DataContext is MainWindowViewModel vm)
+            {
+                await vm.CommitInputPathAsync();
+                vm.AddInputs(paths);
+            }
         }
 
         private void TitleBar_PointerPressed(object? sender, PointerPressedEventArgs e)

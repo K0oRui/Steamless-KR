@@ -29,6 +29,7 @@
              xmlns:controls="using:Steamless.Controls"
              xmlns:converters="using:Steamless.Converters"
              xmlns:model="using:Steamless.API.Model"
+             xmlns:hostmodel="using:Steamless.Host.Model"
              xmlns:presentation="using:Steamless.Presentation"
              xmlns:vm="using:Steamless.ViewModel"
              x:CompileBindings="True"
@@ -36,14 +37,53 @@
 
     <UserControl.Styles>
         <Style Selector="Button.logAction">
-            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Background" Value="#333C3C3C" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Padding" Value="8,2" />
             <Setter Property="Height" Value="24" />
             <Setter Property="FontSize" Value="11" />
             <Setter Property="Foreground" Value="{StaticResource Text2Brush}" />
             <Setter Property="CornerRadius" Value="6" />
-            <Setter Property="shadui:ButtonAssist.HoverBackground" Value="{StaticResource Surface2Brush}" />
+            <Setter Property="shadui:ButtonAssist.HoverBackground" Value="#8C505050" />
+        </Style>
+        <Style Selector=":is(Button).headerAction">
+            <Setter Property="Background" Value="#303030" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="7,0" />
+            <Setter Property="Height" Value="18" />
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="Foreground" Value="{StaticResource Text2Brush}" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="shadui:ButtonAssist.HoverBackground" Value="#414141" />
+        </Style>
+        <Style Selector="ToggleButton.headerAction:pointerover">
+            <Setter Property="Background" Value="#414141" />
+        </Style>
+        <Style Selector="ToggleButton.headerAction:checked">
+            <Setter Property="Background" Value="White" />
+            <Setter Property="Foreground" Value="{StaticResource Text3Brush}" />
+        </Style>
+        <Style Selector="ToggleButton.headerAction:checked:pointerover">
+            <Setter Property="Background" Value="#E6E6E6" />
+        </Style>
+        <Style Selector="ToggleButton.headerAction:pressed">
+            <Setter Property="Opacity" Value="0.9" />
+        </Style>
+        <Style Selector="Button.browse">
+            <Setter Property="Background" Value="#CC3C3C3C" />
+            <Setter Property="Foreground" Value="{StaticResource Text1Brush}" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="5" />
+            <Setter Property="Padding" Value="12,6" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="shadui:ButtonAssist.HoverBackground" Value="#E63C3C3C" />
         </Style>
         <Style Selector="Button.unpack">
             <Setter Property="Height" Value="42" />
@@ -91,22 +131,37 @@
             <Setter Property="Padding" Value="0" />
         </Style>
 
-        <Style Selector="Button.browseItem">
-            <Setter Property="HorizontalAlignment" Value="Stretch" />
-            <Setter Property="HorizontalContentAlignment" Value="Left" />
-            <Setter Property="Height" Value="36" />
-            <Setter Property="Padding" Value="12,0" />
+        <Style Selector="ListBox.inputList /template/ ScrollViewer">
+            <Setter Property="controls:ScrollFade.IsEnabled" Value="True" />
+            <Setter Property="controls:ScrollFade.Band" Value="18" />
+        </Style>
+
+        <Style Selector="Border.inputRow">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="#38555555" />
+            <Setter Property="BorderThickness" Value="0,0,0,1" />
+        </Style>
+        <!-- The card starts hidden, so its first bound value does not fade in at startup. -->
+        <Style Selector="Border#InputCard">
+            <Setter Property="Opacity" Value="0" />
+        </Style>
+        <Style Selector="Button.removeInput">
+            <Setter Property="Width" Value="22" />
+            <Setter Property="Height" Value="22" />
+            <Setter Property="Padding" Value="0" />
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="CornerRadius" Value="4" />
-            <Setter Property="Foreground" Value="{StaticResource Text1Brush}" />
-            <Setter Property="FontSize" Value="12" />
-            <Setter Property="shadui:ButtonAssist.HoverBackground" Value="{StaticResource Surface2Brush}" />
+            <Setter Property="CornerRadius" Value="5" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Opacity" Value="0.7" />
+            <Setter Property="shadui:ButtonAssist.HoverBackground" Value="#47B23A48" />
         </Style>
     </UserControl.Styles>
 
     <UserControl.Resources>
         <converters:LogMessageTypeConverter x:Key="LogMessageTypeConverter" />
+        <converters:BoolToOpacityConverter x:Key="BoolToOpacityConverter" />
 
         <ControlTheme x:Key="LogItem" TargetType="ListBoxItem">
             <Setter Property="Background" Value="Transparent" />
@@ -127,6 +182,45 @@
             <Style Selector="^:selected">
                 <Setter Property="Background" Value="Transparent" />
             </Style>
+        </ControlTheme>
+
+        <ControlTheme x:Key="InputRowItem" TargetType="ListBoxItem">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <ContentPresenter Name="PART_ContentPresenter"
+                                      Background="{TemplateBinding Background}"
+                                      Content="{TemplateBinding Content}"
+                                      ContentTemplate="{TemplateBinding ContentTemplate}"
+                                      HorizontalContentAlignment="Stretch" />
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover">
+                <Setter Property="Background" Value="Transparent" />
+            </Style>
+            <Style Selector="^:selected">
+                <Setter Property="Background" Value="Transparent" />
+            </Style>
+        </ControlTheme>
+
+        <ControlTheme x:Key="BorderActionToggle" TargetType="ToggleButton">
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{TemplateBinding Background}"
+                            CornerRadius="{TemplateBinding CornerRadius}"
+                            Padding="{TemplateBinding Padding}"
+                            TextElement.Foreground="{TemplateBinding Foreground}">
+                        <ContentPresenter Content="{TemplateBinding Content}"
+                                          FontWeight="SemiBold"
+                                          HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
         </ControlTheme>
 
         <ControlTheme x:Key="PluginItem" TargetType="ListBoxItem">
@@ -162,147 +256,241 @@
         </ControlTheme>
     </UserControl.Resources>
 
-    <Grid x:Name="LayoutRoot">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
-        </Grid.RowDefinitions>
-
-        <GroupBox Grid.Row="0" Margin="12" Header="Select File or Folder">
-            <Grid ColumnDefinitions="*,Auto">
-                <TextBox Grid.Column="0" Margin="4" PlaceholderText="No file or folder selected" Text="{Binding InputPath}" />
-                <Button Grid.Column="1" x:Name="BrowseButton" Classes="Secondary" Content="Browse" Width="84" Margin="4" ClickMode="Press"
-                        AutomationProperties.Name="Browse" controls:FlyoutMotion.IsEnabled="True">
-                    <Button.Flyout>
-                        <Flyout Placement="BottomEdgeAlignedRight">
-                            <Border Background="#D92D2D2D" BorderBrush="{StaticResource Border2Brush}" BorderThickness="1"
-                                    CornerRadius="9" Padding="6" MinWidth="190">
-                                <StackPanel Spacing="2">
-                                    <Button Classes="browseItem" Click="BrowseFile_Click" AutomationProperties.Name="Select File...">
-                                        <StackPanel Orientation="Horizontal" Spacing="8">
-                                            <LucideIcon Kind="File" Size="14" StrokeWidth="1.8" Foreground="{StaticResource IconBrush}" />
-                                            <TextBlock Text="Select File..." />
-                                        </StackPanel>
-                                    </Button>
-                                    <Button Classes="browseItem" Click="BrowseFolder_Click" AutomationProperties.Name="Select Folder...">
-                                        <StackPanel Orientation="Horizontal" Spacing="8">
-                                            <LucideIcon Kind="Folder" Size="14" StrokeWidth="1.8" Foreground="{StaticResource IconBrush}" />
-                                            <TextBlock Text="Select Folder..." />
-                                        </StackPanel>
-                                    </Button>
-                                </StackPanel>
-                            </Border>
-                        </Flyout>
-                    </Button.Flyout>
-                </Button>
-            </Grid>
-        </GroupBox>
-
-        <GroupBox Grid.Row="1" Margin="12,0,12,12" Header="Select Plugin">
-            <Button x:Name="PluginButton" Classes="pluginField" ClickMode="Press"
-                    AutomationProperties.Name="Select Plugin"
-                    controls:FlyoutMotion.IsEnabled="True"
-                    controls:FlyoutMotion.Chevron="{Binding #ChevronSpinner}">
-                <Button.Template>
-                    <ControlTemplate>
-                        <Border Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="{TemplateBinding CornerRadius}"
-                                Padding="{TemplateBinding Padding}">
-                            <ContentPresenter Content="{TemplateBinding Content}"
-                                              HorizontalContentAlignment="Stretch"
-                                              VerticalContentAlignment="Center" />
-                        </Border>
-                    </ControlTemplate>
-                </Button.Template>
-                <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Text="{Binding SelectedPlugin.Name, FallbackValue='No plugin loaded'}"
-                               FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Text1Brush}" VerticalAlignment="Center" />
-                    <controls:ChevronIcon Grid.Column="1" x:Name="ChevronSpinner" Width="20" Height="20"
-                                          Margin="12,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"
-                                          Stroke="{StaticResource MutedBrush}" StrokeThickness="1.8" Angle="0">
-                        <controls:ChevronIcon.Transitions>
+    <Grid RowDefinitions="*,Auto">
+        <ScrollViewer Grid.Row="0" x:Name="SectionScroll"
+                      VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled"
+                      controls:ScrollFade.IsEnabled="True"
+                      controls:ScrollFade.Band="32">
+            <Grid x:Name="SectionStack" RowDefinitions="Auto,Auto,Auto,Auto">
+                <GroupBox Grid.Row="0" x:Name="InputGroup" Margin="12" Header="Select File or Folder">
+                    <Panel x:Name="InputSwap" Height="42" ClipToBounds="True">
+                        <Panel.Transitions>
                             <Transitions>
-                                <DoubleTransition Property="Angle" Duration="{x:Static presentation:ShellMotion.Slow}" Easing="{x:Static presentation:ShellMotion.EaseOut}" />
+                                <DoubleTransition Property="Height" Duration="{x:Static presentation:ShellMotion.Collapse}" Easing="{x:Static presentation:ShellMotion.EaseOut}" />
                             </Transitions>
-                        </controls:ChevronIcon.Transitions>
-                    </controls:ChevronIcon>
-                </Grid>
-                <Button.Flyout>
-                    <Flyout Placement="BottomEdgeAlignedLeft" VerticalOffset="8">
-                        <Border Background="{StaticResource Surface1Brush}" BorderBrush="{StaticResource Border2Brush}" BorderThickness="1"
-                                CornerRadius="10" Padding="6,6,6,2">
-                            <ListBox Classes="pluginList" Padding="0" BorderThickness="0" ItemsSource="{Binding Plugins}"
-                                     ItemContainerTheme="{StaticResource PluginItem}"
-                                     SelectedIndex="{Binding SelectedPluginIndex, Mode=TwoWay}"
-                                     PointerReleased="PluginList_PointerReleased"
-                                     KeyDown="PluginList_KeyDown"
-                                     KeyUp="PluginList_KeyUp" MaxHeight="320">
-                                <ListBox.ItemTemplate>
-                                    <DataTemplate x:DataType="model:PluginSelection">
-                                        <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="Medium" />
-                                    </DataTemplate>
-                                </ListBox.ItemTemplate>
-                            </ListBox>
-                        </Border>
-                    </Flyout>
-                </Button.Flyout>
-            </Button>
-        </GroupBox>
+                        </Panel.Transitions>
 
-        <GroupBox Grid.Row="2" Margin="12,0,12,12" Header="Unpacking Options">
-            <Grid ColumnDefinitions="*,*" ColumnSpacing="24" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="4">
-                <CheckBox Content="Verbose Output" ToolTip.Tip="Shows debug messages. Turn it on when a file will not unpack." IsChecked="{Binding Options.VerboseOutput}" />
-                <CheckBox Grid.Row="1" Content="Keep Bind Section" ToolTip.Tip="Keeps the .bind section, which holds SteamStub's DRM code. Only useful when studying the stub." IsChecked="{Binding Options.KeepBindSection}" />
-                <CheckBox Grid.Row="2" Content="Dump Payload To Disk" ToolTip.Tip="Writes the stub payload next to the target as a .payload file. For stub analysis." IsChecked="{Binding Options.DumpPayloadToDisk}" />
-                <CheckBox Grid.Row="3" Content="Dump SteamDRMP.dll To Disk" ToolTip.Tip="Writes the embedded SteamDRMP.dll next to the target. For stub analysis." IsChecked="{Binding Options.DumpSteamDrmpToDisk}" />
-                <CheckBox Grid.Column="1" Content="Don't Realign Sections" ToolTip.Tip="Leaves section values alone, which keeps the file small. Uncheck to round sections up to alignment boundaries. Some loaders need that." IsChecked="{Binding Options.DontRealignSections}" />
-                <CheckBox Grid.Row="1" Grid.Column="1" Content="Zero DOS Stub Data" ToolTip.Tip="Overwrites the DOS stub area with zeros. SteamStub hides code there. Leave this on." IsChecked="{Binding Options.ZeroDosStubData}" />
-                <CheckBox Grid.Row="2" Grid.Column="1" Content="Recalculate File Checksum" ToolTip.Tip="Recalculates the PE checksum after unpacking. Drivers need a valid checksum, most files do not." IsChecked="{Binding Options.RecalculateFileChecksum}" />
-            </Grid>
-        </GroupBox>
+                        <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Top"
+                              Opacity="{Binding IsSingleInput, Converter={StaticResource BoolToOpacityConverter}}"
+                              IsEnabled="{Binding IsSingleInput}">
+                            <Grid.Transitions>
+                                <Transitions>
+                                    <DoubleTransition Property="Opacity" Duration="{x:Static presentation:ShellMotion.CollapseFade}" Easing="{x:Static presentation:ShellMotion.EaseOut}" />
+                                </Transitions>
+                            </Grid.Transitions>
 
-        <GroupBox Grid.Row="3" Margin="12,0,12,12" Header="Log">
-            <Grid RowDefinitions="Auto,*">
-                <Grid ColumnDefinitions="*,Auto" Margin="4,0,4,8">
-                    <Button Grid.Column="1" Classes="logAction" Content="Clear Log" Command="{Binding ClearLogCommand}" />
-                </Grid>
-                <ListBox Grid.Row="1" x:Name="LogList" Classes="logList" Padding="0" BorderThickness="0"
-                         ItemsSource="{Binding Log}"
-                         ItemContainerTheme="{StaticResource LogItem}"
-                         SelectionMode="Single"
-                         Focusable="False"
-                         ScrollViewer.VerticalScrollBarVisibility="Auto"
-                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                    <ListBox.ItemTemplate>
-                        <DataTemplate x:DataType="model:LogEntry">
-                            <Grid ColumnDefinitions="24,*" Margin="4,4">
-                                <LucideIcon Grid.Column="0" Kind="{Binding MessageType, Converter={StaticResource LogMessageTypeConverter}, ConverterParameter=Icon}"
-                                            Size="14" StrokeWidth="1.8" VerticalAlignment="Top" Margin="0,2,0,0"
-                                            Foreground="{Binding MessageType, Converter={StaticResource LogMessageTypeConverter}, ConverterParameter=Brush}"
-                                            ToolTip.Tip="{Binding MessageType, Converter={StaticResource LogMessageTypeConverter}, ConverterParameter=Tooltip}" />
-                                <TextBlock Grid.Column="1" Text="{Binding Line}"
-                                           FontFamily="Cascadia Mono, Consolas" FontSize="12" LineHeight="17" TextWrapping="Wrap"
-                                           Foreground="{StaticResource Text1Brush}" />
+                            <TextBox Margin="4" PlaceholderText="Drop a file or folder here" Text="{Binding InputPath}"
+                                     IsHitTestVisible="{Binding IsSingleInput}"
+                                     LostFocus="InputPath_LostFocus" KeyDown="InputPath_KeyDown" />
+
+                            <Button Grid.Column="1" x:Name="BrowseButton" Classes="browse" Content="Browse" Width="84" Margin="4"
+                                    IsHitTestVisible="{Binding IsSingleInput}"
+                                    ClickMode="Press" AutomationProperties.Name="Browse"
+                                    controls:FlyoutMotion.IsEnabled="True">
+                                <Button.Flyout>
+                                    <Flyout Placement="BottomEdgeAlignedRight" VerticalOffset="8">
+                                        <Border Background="#D92D2D2D" BorderBrush="{StaticResource Border2Brush}" BorderThickness="1"
+                                                CornerRadius="9" Padding="6" MinWidth="190">
+                                            <controls:InputPicker Owner="{Binding #BrowseButton}"
+                                                                  FileRequested="InputPicker_FileRequested"
+                                                                  FolderRequested="InputPicker_FolderRequested" />
+                                        </Border>
+                                    </Flyout>
+                                </Button.Flyout>
+                            </Button>
+                        </Grid>
+
+                        <Border x:Name="InputCard" Margin="4" VerticalAlignment="Top"
+                                Background="#593C3C3C" BorderBrush="{StaticResource Border2Brush}"
+                                BorderThickness="1" CornerRadius="5" ClipToBounds="True"
+                                Opacity="{Binding IsMultiInput, Converter={StaticResource BoolToOpacityConverter}}"
+                                IsHitTestVisible="{Binding IsMultiInput}">
+                            <Border.Transitions>
+                                <Transitions>
+                                    <DoubleTransition Property="Opacity" Duration="{x:Static presentation:ShellMotion.CollapseFade}" Easing="{x:Static presentation:ShellMotion.EaseOut}" />
+                                </Transitions>
+                            </Border.Transitions>
+                            <Grid RowDefinitions="30,Auto">
+                                <Grid ColumnDefinitions="*,Auto,Auto" Height="30" Margin="10,0,6,0" ColumnSpacing="4">
+                                    <TextBlock Text="{Binding InputCountText}" FontSize="11.5"
+                                               Foreground="{StaticResource Text2Brush}" VerticalAlignment="Center" />
+
+                                    <Button Grid.Column="1" x:Name="CardAddButton" Classes="logAction" Content="Add"
+                                            AutomationProperties.Name="Add files"
+                                            ClickMode="Press" controls:FlyoutMotion.IsEnabled="True">
+                                        <Button.Flyout>
+                                            <Flyout Placement="BottomEdgeAlignedRight" VerticalOffset="8">
+                                                <Border Background="#D92D2D2D" BorderBrush="{StaticResource Border2Brush}" BorderThickness="1"
+                                                        CornerRadius="9" Padding="6" MinWidth="190">
+                                                    <controls:InputPicker Owner="{Binding #CardAddButton}"
+                                                                          FileRequested="InputPicker_FileRequested"
+                                                                          FolderRequested="InputPicker_FolderRequested" />
+                                                </Border>
+                                            </Flyout>
+                                        </Button.Flyout>
+                                    </Button>
+
+                                    <Button Grid.Column="2" Classes="logAction" Content="Clear"
+                                            AutomationProperties.Name="Clear files" Command="{Binding ClearInputsCommand}" />
+                                </Grid>
+
+                                <ListBox Grid.Row="1" x:Name="InputList" Classes="inputList" MaxHeight="93"
+                                         Padding="0" BorderThickness="0" Background="Transparent"
+                                         ItemsSource="{Binding Inputs}"
+                                         ItemContainerTheme="{StaticResource InputRowItem}"
+                                         SelectionMode="Single"
+                                         Focusable="False"
+                                         ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate x:DataType="hostmodel:InputItem">
+                                            <Border Classes="inputRow">
+                                                <Grid ColumnDefinitions="20,*,22" ColumnSpacing="10" Height="30"
+                                                      Margin="10,0,16,0">
+                                                    <Panel VerticalAlignment="Center">
+                                                        <LucideIcon Kind="File" Size="20" StrokeWidth="2"
+                                                                    Foreground="{StaticResource IconBrush}"
+                                                                    IsVisible="{Binding !IsFolder}" />
+                                                        <LucideIcon Kind="Folder" Size="20" StrokeWidth="2"
+                                                                    Foreground="{StaticResource IconBrush}"
+                                                                    IsVisible="{Binding IsFolder}" />
+                                                    </Panel>
+                                                    <Grid Grid.Column="1" ColumnDefinitions="Auto,*" ColumnSpacing="8"
+                                                          VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding Name}" FontSize="12.5" MaxWidth="300"
+                                                                   Foreground="{StaticResource Text1Brush}"
+                                                                   TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock Grid.Column="1" Text="{Binding Folder}" FontSize="11"
+                                                                   Foreground="{StaticResource MutedBrush}"
+                                                                   TextTrimming="CharacterEllipsis" />
+                                                    </Grid>
+                                                    <Button Grid.Column="2" Classes="removeInput" Click="RemoveInput_Click"
+                                                            AutomationProperties.Name="{Binding Name, StringFormat='Remove {0}'}">
+                                                        <LucideIcon Kind="X" Size="12" StrokeWidth="2"
+                                                                    Foreground="{StaticResource MutedBrush}" />
+                                                    </Button>
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
                             </Grid>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
-            </Grid>
-        </GroupBox>
+                        </Border>
+                    </Panel>
+                </GroupBox>
 
-        <Grid Grid.Row="4" Margin="12" Background="Transparent">
+                <GroupBox Grid.Row="1" Margin="12,0,12,12" Header="Select Plugin">
+                    <Button x:Name="PluginButton" Classes="pluginField" ClickMode="Press"
+                            AutomationProperties.Name="Select Plugin"
+                            controls:FlyoutMotion.IsEnabled="True"
+                            controls:FlyoutMotion.Chevron="{Binding #ChevronSpinner}">
+                        <Button.Template>
+                            <ControlTemplate>
+                                <Border Background="{TemplateBinding Background}"
+                                        BorderBrush="{TemplateBinding BorderBrush}"
+                                        BorderThickness="{TemplateBinding BorderThickness}"
+                                        CornerRadius="{TemplateBinding CornerRadius}"
+                                        Padding="{TemplateBinding Padding}">
+                                    <ContentPresenter Content="{TemplateBinding Content}"
+                                                      HorizontalContentAlignment="Stretch"
+                                                      VerticalContentAlignment="Center" />
+                                </Border>
+                            </ControlTemplate>
+                        </Button.Template>
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Text="{Binding SelectedPlugin.Name, FallbackValue='No plugin loaded'}"
+                                       FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Text1Brush}" VerticalAlignment="Center" />
+                            <controls:ChevronIcon Grid.Column="1" x:Name="ChevronSpinner" Width="20" Height="20"
+                                                  Margin="12,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"
+                                                  Stroke="{StaticResource MutedBrush}" StrokeThickness="1.8" Angle="0">
+                                <controls:ChevronIcon.Transitions>
+                                    <Transitions>
+                                        <DoubleTransition Property="Angle" Duration="{x:Static presentation:ShellMotion.Slow}" Easing="{x:Static presentation:ShellMotion.EaseOut}" />
+                                    </Transitions>
+                                </controls:ChevronIcon.Transitions>
+                            </controls:ChevronIcon>
+                        </Grid>
+                        <Button.Flyout>
+                            <Flyout Placement="BottomEdgeAlignedLeft" VerticalOffset="8">
+                                <Border Background="{StaticResource Surface1Brush}" BorderBrush="{StaticResource Border2Brush}" BorderThickness="1"
+                                        CornerRadius="10" Padding="6,6,6,2">
+                                    <ListBox Classes="pluginList" Padding="0" BorderThickness="0" ItemsSource="{Binding Plugins}"
+                                             ItemContainerTheme="{StaticResource PluginItem}"
+                                             SelectedIndex="{Binding SelectedPluginIndex, Mode=TwoWay}"
+                                             PointerReleased="PluginList_PointerReleased"
+                                             KeyDown="PluginList_KeyDown"
+                                             KeyUp="PluginList_KeyUp" MaxHeight="320">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate x:DataType="model:PluginSelection">
+                                                <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="Medium" />
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                </Border>
+                            </Flyout>
+                        </Button.Flyout>
+                    </Button>
+                </GroupBox>
+
+                <GroupBox Grid.Row="2" Margin="12,0,12,12" Header="Unpacking Options">
+                    <Grid Margin="4,0,4,0" ColumnDefinitions="*,*" ColumnSpacing="24" RowDefinitions="Auto,Auto,Auto" RowSpacing="4">
+                        <CheckBox Content="Keep Bind Section" ToolTip.Tip="Keeps the .bind section, which holds SteamStub's DRM code. Only useful when studying the stub." IsChecked="{Binding Options.KeepBindSection}" />
+                        <CheckBox Grid.Row="1" Content="Dump Payload To Disk" ToolTip.Tip="Writes the stub payload next to the target as a .payload file. For stub analysis." IsChecked="{Binding Options.DumpPayloadToDisk}" />
+                        <CheckBox Grid.Row="2" Content="Dump SteamDRMP.dll To Disk" ToolTip.Tip="Writes the embedded SteamDRMP.dll next to the target. For stub analysis." IsChecked="{Binding Options.DumpSteamDrmpToDisk}" />
+                        <CheckBox Grid.Column="1" Content="Don't Realign Sections" ToolTip.Tip="Leaves section values alone, which keeps the file small. Uncheck to round sections up to alignment boundaries. Some loaders need that." IsChecked="{Binding Options.DontRealignSections}" />
+                        <CheckBox Grid.Row="1" Grid.Column="1" Content="Zero DOS Stub Data" ToolTip.Tip="Overwrites the DOS stub area with zeros. SteamStub hides code there. Leave this on." IsChecked="{Binding Options.ZeroDosStubData}" />
+                        <CheckBox Grid.Row="2" Grid.Column="1" Content="Recalculate File Checksum" ToolTip.Tip="Recalculates the PE checksum after unpacking. Drivers need a valid checksum, most files do not." IsChecked="{Binding Options.RecalculateFileChecksum}" />
+                    </Grid>
+                </GroupBox>
+
+                <controls:ActionGroupBox Grid.Row="3" x:Name="LogGroup" Margin="12,0,12,12" MinHeight="210" Header="Log">
+                    <controls:ActionGroupBox.Transitions>
+                        <Transitions>
+                            <DoubleTransition Property="Height" Duration="{x:Static presentation:ShellMotion.Collapse}" Easing="{x:Static presentation:ShellMotion.EaseOut}" />
+                        </Transitions>
+                    </controls:ActionGroupBox.Transitions>
+                    <controls:ActionGroupBox.Action>
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <ToggleButton Classes="headerAction" Theme="{StaticResource BorderActionToggle}"
+                                          Content="Verbose" IsChecked="{Binding VerboseOutput}"
+                                          ToolTip.Tip="Shows debug messages. Turn it on when a file will not unpack." />
+                            <Button Classes="headerAction" Content="Clear" Command="{Binding ClearLogCommand}"
+                                    AutomationProperties.Name="Clear log" />
+                        </StackPanel>
+                    </controls:ActionGroupBox.Action>
+                    <ListBox x:Name="LogList" Classes="logList" Padding="0" BorderThickness="0"
+                             ItemsSource="{Binding Log}"
+                             ItemContainerTheme="{StaticResource LogItem}"
+                             SelectionMode="Single"
+                             Focusable="False"
+                             ScrollViewer.VerticalScrollBarVisibility="Auto"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="model:LogEntry">
+                                <Grid ColumnDefinitions="28,*" Margin="4,4">
+                                    <LucideIcon Grid.Column="0" Kind="{Binding MessageType, Converter={StaticResource LogMessageTypeConverter}, ConverterParameter=Icon}"
+                                                Size="20" StrokeWidth="2" VerticalAlignment="Top" Margin="0,0,0,0"
+                                                Foreground="{Binding MessageType, Converter={StaticResource LogMessageTypeConverter}, ConverterParameter=Brush}" />
+                                    <TextBlock Grid.Column="1" Text="{Binding Line}"
+                                               FontFamily="Cascadia Mono, Consolas" FontSize="12" LineHeight="17" TextWrapping="Wrap"
+                                               Foreground="{StaticResource Text1Brush}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </controls:ActionGroupBox>
+            </Grid>
+        </ScrollViewer>
+
+        <Grid Grid.Row="1" Margin="12,8,12,12" Background="Transparent">
             <Button Classes="unpack" HorizontalAlignment="Stretch" VerticalAlignment="Center"
-                    AutomationProperties.Name="Unpack File"
+                    AutomationProperties.Name="{Binding UnpackLabel}"
                     IsVisible="{Binding !IsUnpacking}"
                     Command="{Binding UnpackFileCommand}">
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                    <LucideIcon Kind="PackageOpen" Size="16" StrokeWidth="1.8" Foreground="#E1E1E1" />
-                    <TextBlock Text="Unpack File" />
+                    <LucideIcon Kind="PackageOpen" Size="20" StrokeWidth="2" Foreground="#E1E1E1" />
+                    <TextBlock Text="{Binding UnpackLabel}" />
                 </StackPanel>
             </Button>
             <Button Classes="unpack cancel" HorizontalAlignment="Stretch" VerticalAlignment="Center"
@@ -310,7 +498,7 @@
                     IsVisible="{Binding IsUnpacking}"
                     Command="{Binding CancelUnpackCommand}">
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                    <LucideIcon Kind="X" Size="16" StrokeWidth="2" Foreground="#E1E1E1" />
+                    <LucideIcon Kind="X" Size="20" StrokeWidth="2" Foreground="#E1E1E1" />
                     <TextBlock Text="Cancel" />
                 </StackPanel>
             </Button>
