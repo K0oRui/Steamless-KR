@@ -66,6 +66,7 @@ namespace Steamless.CLI
             Console.WriteLine("    Steamless.CLI.exe [options] [file or folder]\n");
             Console.WriteLine("Options:");
             Console.WriteLine("    --detect         - Report the bitness, .bind section and matching plugin.");
+            Console.WriteLine("                       An empty .bind is called out.");
             Console.WriteLine("    --quiet          - Hide debug messages.");
             Console.WriteLine("    --keepbind       - Keep the .bind section in the unpacked file.");
             Console.WriteLine("    --keepstub       - Keep the DOS stub in the unpacked file.");
@@ -221,7 +222,7 @@ namespace Steamless.CLI
                 var result = session.Detect(files[x]);
 
                 Console.WriteLine($"PE: {(result.HasImage ? result.Is64Bit ? "PE32+" : "PE32" : "invalid")}");
-                Console.WriteLine($"Bind: {(result.HasBindSection ? "yes" : "no")}");
+                Console.WriteLine($"Bind: {(result.HasBindSection ? (result.IsBindSectionEmpty ? "yes (empty, packed)" : "yes") : "no")}");
                 Console.WriteLine($"Plugin: {(result.ClaimingPlugins.Count == 0 ? "none" : string.Join("; ", result.ClaimingPlugins))}");
             }
 

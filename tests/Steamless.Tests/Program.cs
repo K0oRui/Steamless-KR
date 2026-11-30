@@ -57,6 +57,7 @@
                 ("Session rejects a run after dispose", UnpackSessionPluginTests.RunAfterDisposeThrows),
                 ("Detection lists the claiming plugins", UnpackSessionPluginTests.DetectListsTheClaimingPlugins),
                 ("Detection uses the plugin variant name", UnpackSessionPluginTests.DetectionUsesThePluginsVariantName),
+                ("Detection marks an empty bind section", UnpackSessionPluginTests.DetectMarksAnEmptyBindSection),
                 ("Run returns the report", SessionRunTests.ARunReturnsItsReport),
                 ("Cancelling a run stops it", SessionRunTests.CancellingARunStopsIt),
                 ("Run starts only once", SessionRunTests.ARunStartsOnce),

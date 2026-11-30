@@ -265,5 +265,30 @@
             Assert.Equal(1, detection.ClaimingPlugins.Count, "claimant count");
             Assert.Equal("SteamStub Variant 3.0 Unpacker", detection.ClaimingPlugins[0], "claimant label");
         }
+
+        public static void DetectMarksAnEmptyBindSection()
+        {
+            using var dir = new TestDirectory();
+            var packed = PeBuilder.Build(false, null,
+                (".text", 0x1000u, PeBuilder.Pattern(0x11, 0x200)),
+                (".bind", 0x2000u, PeBuilder.Pattern(0x22, 0x200)));
+            PeBuilder.ClearSectionBody(packed, is64Bit: false, index: 1);
+            var packedFile = dir.Write("packed.exe", packed);
+
+            var normal = PeBuilder.Build(false, null,
+                (".text", 0x1000u, PeBuilder.Pattern(0x11, 0x200)),
+                (".bind", 0x2000u, PeBuilder.Pattern(0x22, 0x200)));
+            var normalFile = dir.Write("normal.exe", normal);
+
+            using var session = new UnpackSession(Array.Empty<SteamlessPlugin>(), new LoggingService());
+
+            var packedDetection = session.Detect(packedFile);
+            Assert.True(packedDetection.HasBindSection, "the packed file has .bind");
+            Assert.True(packedDetection.IsBindSectionEmpty, "the packed file has no .bind body");
+
+            var normalDetection = session.Detect(normalFile);
+            Assert.True(normalDetection.HasBindSection, "the normal file has .bind");
+            Assert.False(normalDetection.IsBindSectionEmpty, "the normal file has a .bind body");
+        }
     }
 }

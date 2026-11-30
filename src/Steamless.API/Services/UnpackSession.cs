@@ -186,7 +186,13 @@ namespace Steamless.API.Services
             }
 
             var hasImage = image != null;
-            return new DetectionResult(hasImage, image != null && image.Is64Bit, image != null && image.HasSection(".bind"), claimants.ToArray());
+            var bind = image?.FindSection(".bind");
+            return new DetectionResult(
+                hasImage,
+                image != null && image.Is64Bit,
+                bind != null,
+                bind != null && bind.SizeOfRawData == 0,
+                claimants.ToArray());
         }
 
         public void Dispose()
