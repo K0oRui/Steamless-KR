@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <ProjectGuid>{E5B709A2-8A53-43A4-9368-CF5332F77B44}</ProjectGuid>
+    <OutputType>Library</OutputType>
+    <RootNamespace>Steamless.Host</RootNamespace>
+    <AssemblyName>Steamless.Host</AssemblyName>
+    <Description>Host-side queue and input model for the desktop app</Description>
+  </PropertyGroup>
+</Project>
