@@ -114,6 +114,14 @@
             return remainder == 0 ? value : value + alignment - remainder;
         }
 
+        public static void ClearSectionBody(byte[] data, bool is64Bit, int index)
+        {
+            var sectionTable = NtOffset + 24 + (is64Bit ? 240 : 224);
+            var header = sectionTable + (index * 40);
+            WriteUInt32(data, header + 16, 0);
+            WriteUInt32(data, header + 20, 0);
+        }
+
         public static void WriteUInt16(byte[] data, int offset, ushort value)
         {
             Array.Copy(BitConverter.GetBytes(value), 0, data, offset, 2);

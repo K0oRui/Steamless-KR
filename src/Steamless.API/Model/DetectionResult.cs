@@ -38,10 +38,16 @@ namespace Steamless.API.Model
         private readonly string[] m_ClaimingPlugins;
 
         public DetectionResult(bool hasImage, bool is64Bit, bool hasBindSection, string[] claimingPlugins)
+            : this(hasImage, is64Bit, hasBindSection, isBindSectionEmpty: false, claimingPlugins)
+        {
+        }
+
+        public DetectionResult(bool hasImage, bool is64Bit, bool hasBindSection, bool isBindSectionEmpty, string[] claimingPlugins)
         {
             this.HasImage = hasImage;
             this.Is64Bit = is64Bit;
             this.HasBindSection = hasBindSection;
+            this.IsBindSectionEmpty = isBindSectionEmpty;
             this.m_ClaimingPlugins = claimingPlugins ?? new string[0];
         }
 
@@ -52,6 +58,13 @@ namespace Steamless.API.Model
         public bool Is64Bit { get; }
 
         public bool HasBindSection { get; }
+
+        /// <summary>
+        /// True when `.bind` is present but holds no file data. A packer can keep the section header
+        /// while moving the stub body elsewhere, so the section name alone is not proof of a
+        /// readable SteamStub.
+        /// </summary>
+        public bool IsBindSectionEmpty { get; }
 
         /// <summary>
         /// The plugins that claim the file, each named as specifically as it can. A plugin that
