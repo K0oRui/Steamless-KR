@@ -8,14 +8,11 @@ name: Mirror to Codeberg
 #   vars.CODEBERG_REPO      optional, defaults to Steamless-KR
 #
 # The Codeberg repository must already exist and accept pushes to its default
-# branch. Branch and tag deletions are propagated, and the nightly run repairs
-# any drift.
+# branch. Branch and tag deletions are propagated.
 
 on:
   push:
   delete:
-  schedule:
-    - cron: "17 3 * * *"
   workflow_dispatch:
 
 permissions:
