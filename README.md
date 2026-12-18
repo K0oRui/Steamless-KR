@@ -19,7 +19,7 @@ The fork builds on the modernization work that first appeared in [TheReaperJay/S
 Steamless-KR keeps the unpacker design and the stub research of the original project and maintains them here.
 
 - The desktop app is rebuilt on Avalonia and shares one unpacking engine with the CLI, so a run behaves the same in both.
-- All five variants ship as one plugin set. The plugin API is 2.0, and a plugin DLL built against a different API version is refused at load with a message naming both versions.
+- All five variants ship as one plugin set. The plugin API is 3.0, and a plugin DLL built against a different API version is refused at load with a message naming both versions.
 - Releases come from this repository's workflow as x64 and x86 Windows archives plus a Linux CLI archive.
 - Problems belong in this repository's issue tracker. Upstream does not track changes made here.
 

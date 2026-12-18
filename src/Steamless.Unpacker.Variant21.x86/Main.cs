@@ -34,7 +34,7 @@ namespace Steamless.Unpacker.Variant21.x86
     using Common;
     using System;
 
-    [SteamlessApiVersion(2, 0)]
+    [SteamlessApiVersion(3, 0)]
     public class Main : StubUnpacker<V21Run>
     {
         private const int D0HeaderDwords = 0xD0;
