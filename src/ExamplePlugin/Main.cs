@@ -34,7 +34,7 @@ namespace ExamplePlugin
     using Steamless.API.Services;
     using System;
 
-    [SteamlessApiVersion(2, 0)]
+    [SteamlessApiVersion(3, 0)]
     public class Main : SteamlessPlugin
     {
         public override string Author => "Steamless Development Team";

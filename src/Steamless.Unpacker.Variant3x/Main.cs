@@ -35,7 +35,7 @@ namespace Steamless.Unpacker.Variant3x
     using System.Collections.Generic;
     using System.Runtime.InteropServices;
 
-    [SteamlessApiVersion(2, 0)]
+    [SteamlessApiVersion(3, 0)]
     public class Main : Stub3xUnpacker
     {
         private const uint HeaderSize30B0 = 0xB0;
