@@ -29,55 +29,55 @@ namespace Steamless.Presentation
 {
     using Avalonia.Animation.Easings;
     using System;
+    using System.Runtime.InteropServices;
 
-    /// <summary>
-    /// The shell's motion timings: every duration, the one curve, and the chevron's angle. The
-    /// AXAML transitions read these fields with x:Static, so a timing change is one edit here
-    /// instead of a search through the views.
-    /// </summary>
     public static class ShellMotion
     {
-        /// <summary>A brush or a border settling into a hover state.</summary>
-        public static readonly TimeSpan Hover = TimeSpan.FromMilliseconds(140);
+        public static bool Enabled => AnimationSetting.Enabled;
 
-        /// <summary>A flyout sliding, a scroll edge fading, or a border changing state.</summary>
-        public static readonly TimeSpan Fade = TimeSpan.FromMilliseconds(160);
+        public static readonly TimeSpan Hover = Duration(140);
 
-        /// <summary>A chevron turning over, or one view cross-fading into another.</summary>
-        public static readonly TimeSpan Slow = TimeSpan.FromMilliseconds(220);
+        public static readonly TimeSpan Fade = Duration(160);
 
-        /// <summary>The check mark drawing itself.</summary>
-        public static readonly TimeSpan Check = TimeSpan.FromMilliseconds(240);
+        public static readonly TimeSpan Slow = Duration(220);
 
-        /// <summary>A collapsing section growing to its measured height.</summary>
-        public static readonly TimeSpan Collapse = TimeSpan.FromMilliseconds(260);
+        public static readonly TimeSpan Check = Duration(240);
 
-        /// <summary>The body fading in behind a collapse.</summary>
-        public static readonly TimeSpan CollapseFade = TimeSpan.FromMilliseconds(180);
+        public static readonly TimeSpan Collapse = Duration(260);
 
-        /// <summary>The frame interval the scroll fade tweens at.</summary>
+        public static readonly TimeSpan CollapseFade = Duration(180);
+
         public static readonly TimeSpan Frame = TimeSpan.FromMilliseconds(16);
 
-        /// <summary>
-        /// The one curve. The AXAML transitions name it through x:Static, and
-        /// <see cref="EaseOutCubic"/> is the same curve for the tween that runs each frame.
-        /// </summary>
         public static readonly Easing EaseOut = new CubicEaseOut();
 
-        /// <summary>
-        /// The angle a chevron shows. It is absolute rather than accumulated, so a popup that opens
-        /// and closes in any order still ends pointing the right way.
-        /// </summary>
         public static double ChevronAngle(bool open)
         {
             return open ? 180 : 0;
         }
 
-        /// <summary>The cubic ease-out the transitions use, for code that tweens frame by frame.</summary>
-        public static double EaseOutCubic(double progress)
+        private static TimeSpan Duration(int milliseconds)
         {
-            var clamped = Math.Clamp(progress, 0, 1);
-            return 1 - Math.Pow(1 - clamped, 3);
+            return Enabled ? TimeSpan.FromMilliseconds(milliseconds) : TimeSpan.Zero;
+        }
+
+        private static class AnimationSetting
+        {
+            public static readonly bool Enabled = Read();
+
+            private const uint GetClientAreaAnimation = 0x1042;
+
+            private static bool Read()
+            {
+                if (!OperatingSystem.IsWindows())
+                    return true;
+
+                var enabled = 1;
+                return !SystemParametersInfo(GetClientAreaAnimation, 0, ref enabled, 0) || enabled != 0;
+            }
+
+            [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW")]
+            private static extern bool SystemParametersInfo(uint action, uint param, ref int value, uint flags);
         }
     }
 }

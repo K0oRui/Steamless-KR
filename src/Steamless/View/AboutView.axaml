@@ -64,8 +64,9 @@
                             <TextBlock Text="{Binding SteamlessVersion, FallbackValue='0.0.0', StringFormat='v{0}'}"
                                        Foreground="{StaticResource Text2Brush}" FontSize="10.5" />
                         </Border>
-                        <Border Background="#1F8B7CFF" CornerRadius="5" Padding="7,2">
-                            <TextBlock Text="FORK" FontSize="9" FontWeight="SemiBold" Foreground="#A99EFF" />
+                        <Border Background="#1F8B7CFF" CornerRadius="5" Padding="7,0,7,2">
+                            <TextBlock Text="FORK" FontSize="9" FontWeight="SemiBold" Foreground="#A99EFF"
+                                       VerticalAlignment="Center" />
                         </Border>
                     </StackPanel>
 
@@ -89,20 +90,23 @@
                         <StackPanel>
                             <Border Height="1" Background="{StaticResource Border2Brush}" Margin="16,0" />
                             <StackPanel Margin="16,12,16,16">
-                                <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" RowSpacing="8">
+                                <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="16" RowSpacing="8">
                                     <TextBlock Text="atom0s" Foreground="{StaticResource Text1Brush}" FontSize="12" />
-                                    <TextBlock Grid.Column="1" Text="Original author" Foreground="{StaticResource Text2Brush}" FontSize="11"
-                                               VerticalAlignment="Center" />
-                                    <TextBlock Grid.Row="1" Text="TheReaperJay" Foreground="{StaticResource Text1Brush}" FontSize="12" />
-                                    <TextBlock Grid.Row="1" Grid.Column="1" Text="Modernization base" Foreground="{StaticResource Text2Brush}"
-                                               FontSize="11" VerticalAlignment="Center" />
-                                    <TextBlock Grid.Row="2" Text="Cyanic (Golem_x86)" Foreground="{StaticResource Text1Brush}" FontSize="12" />
-                                    <TextBlock Grid.Row="2" Grid.Column="1" Text="Research" Foreground="{StaticResource Text2Brush}"
-                                               FontSize="11" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Text="Original author" Foreground="{StaticResource Text2Brush}"
+                                               FontSize="11" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Row="1" Text="K0oRui" Foreground="{StaticResource Text1Brush}" FontSize="12" />
+                                    <TextBlock Grid.Row="1" Grid.Column="1" Text="Fork maintainer" Foreground="{StaticResource Text2Brush}"
+                                               FontSize="11" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Row="2" Text="TheReaperJay" Foreground="{StaticResource Text1Brush}" FontSize="12" />
+                                    <TextBlock Grid.Row="2" Grid.Column="1" Text="Modernization groundwork" Foreground="{StaticResource Text2Brush}"
+                                               FontSize="11" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Row="3" Text="Cyanic (aka Golem_x86)" Foreground="{StaticResource Text1Brush}" FontSize="12" />
+                                    <TextBlock Grid.Row="3" Grid.Column="1" Text="SteamStub research" Foreground="{StaticResource Text2Brush}"
+                                               FontSize="11" HorizontalAlignment="Right" VerticalAlignment="Center" />
                                 </Grid>
                                 <Border Height="1" Background="{StaticResource Border2Brush}" Margin="0,12,0,12" />
                                 <TextBlock TextWrapping="Wrap" FontSize="11" LineHeight="16" Foreground="{StaticResource Text2Brush}"
-                                           Text="Built with Avalonia, ShadUI, CommunityToolkit.Mvvm, Lucide icons, and SVG.Controls.Avalonia." />
+                                           Text="Built with Avalonia, ShadUI, CommunityToolkit.Mvvm, Iced, and Lucide icons." />
                             </StackPanel>
                         </StackPanel>
                     </controls:CollapsibleSection>

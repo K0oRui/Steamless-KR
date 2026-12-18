@@ -15,8 +15,6 @@
 
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="12.1.2" />
-    <!-- Windows-only target: Avalonia.Desktop would also pull in the X11, macOS
-         and FreeDesktop backends, which this app never loads. -->
     <PackageReference Include="Avalonia.Win32" Version="12.1.2" />
     <PackageReference Include="Avalonia.HarfBuzz" Version="12.1.2" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.2" />
@@ -29,14 +27,16 @@
     <AvaloniaResource Include="Assets\steam.ico" />
   </ItemGroup>
 
-  <!--
-    Crossgen of the app assembly produced a runtime fail-fast with the lazily built main
-    view, so the app stays IL while its dependencies are precompiled.
-  -->
-  <ItemGroup>
+  <PropertyGroup>
+    <ReadyToRunHostAssembly Condition="'$(ReadyToRunHostAssembly)' == ''">false</ReadyToRunHostAssembly>
+    <CompositeImageNeedsDesignerSupport>$(PublishReadyToRunComposite)</CompositeImageNeedsDesignerSupport>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(ReadyToRunHostAssembly)' != 'true'">
     <PublishReadyToRunExclude Include="Steamless.dll" />
-    <!-- Themes and UI shells are mostly resources. Precompiling their code bloats the
-         archive without helping the first window. -->
+  </ItemGroup>
+
+  <ItemGroup>
     <PublishReadyToRunExclude Include="Avalonia.Themes.Fluent.dll;Avalonia.Themes.Simple.dll;ShadUI.dll;Avalonia.Controls.DataGrid.dll;Avalonia.Controls.ColorPicker.dll;Avalonia.Dialogs.dll;Avalonia.Vulkan.dll;Avalonia.OpenGL.dll;SkiaSharp.dll;HarfBuzzSharp.dll;CommunityToolkit.Mvvm.dll;Avalonia.Win32.Automation.dll" />
   </ItemGroup>
 
@@ -46,15 +46,7 @@
     <ProjectReference Include="..\Steamless.Host\Steamless.Host.csproj" />
   </ItemGroup>
 
-  <!--
-    Binaries the app never loads. ANGLE is dead because the renderer is software
-    only; DesignerSupport and Remote.Protocol serve the XAML previewer and the
-    dev tools. Avalonia.Metal stays: without it the window paints black.
-
-    Composite ReadyToRun bakes references to DesignerSupport into the image, so
-    those files have to stay for that publish.
-  -->
-  <Target Name="DropUnusedAvaloniaBinaries" AfterTargets="Publish" Condition="'$(PublishDir)' != '' and '$(PublishReadyToRunComposite)' != 'true'">
+  <Target Name="DropUnusedAvaloniaBinaries" AfterTargets="Publish" Condition="'$(PublishDir)' != '' and '$(CompositeImageNeedsDesignerSupport)' != 'true'">
     <ItemGroup>
       <_UnusedAvaloniaBinary Include="$(PublishDir)av_libglesv2.dll" />
       <_UnusedAvaloniaBinary Include="$(PublishDir)Avalonia.DesignerSupport.dll" />

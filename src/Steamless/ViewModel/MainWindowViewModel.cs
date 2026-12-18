@@ -63,6 +63,8 @@ namespace Steamless.ViewModel
 
         private UnpackRunner m_Runner;
 
+        private Task m_RunTask = Task.CompletedTask;
+
         [ObservableProperty]
         [NotifyPropertyChangedFor(nameof(ShowSplashView))]
         [NotifyPropertyChangedFor(nameof(ShowMainView))]
@@ -121,10 +123,6 @@ namespace Steamless.ViewModel
 
         public string UnpackLabel => this.m_InputQueue.Label;
 
-        /// <summary>
-        /// The bindable lines the panel shows. The feed owns which lines exist; this list only
-        /// replays its changes on the UI thread, so the view never guesses at a trim.
-        /// </summary>
         public ReadOnlyObservableCollection<LogEntry> Log => this.m_LogLines.Items;
 
         public PluginSelection SelectedPlugin =>
@@ -132,9 +130,6 @@ namespace Steamless.ViewModel
                 ? this.Plugins[this.SelectedPluginIndex]
                 : null;
 
-        /// <summary>
-        /// The runner owns whether a run is in flight; the view needs to hear when that changes.
-        /// </summary>
         public bool IsUnpacking => this.m_Runner != null && this.m_Runner.IsRunning;
 
         public bool ShowSplashView => this.State == ApplicationState.Initializing;
@@ -165,7 +160,7 @@ namespace Steamless.ViewModel
 
         private async Task InitializeAsync()
         {
-            this.StatusText = "Initializing...";
+            this.StatusText = "Initializing…";
             this.SteamlessVersion = ReadVersion();
 
             try
@@ -182,7 +177,6 @@ namespace Steamless.ViewModel
                 this.m_LogFeed.Add($"Could not load plugins: {ex.Message}", LogMessageType.Error);
             }
 
-            // Keep the splash up long enough to read instead of flashing past on fast machines.
             await Task.Delay(StartupDelayMilliseconds);
 
             await Dispatcher.UIThread.InvokeAsync(() =>
@@ -202,9 +196,6 @@ namespace Steamless.ViewModel
 
         private ObservableCollection<PluginSelection> LoadPlugins()
         {
-            // Plugin DLLs pull their dependencies from the same folder, so the resolver has to be
-            // in place before the first load. The session attaches it and owns the plugins for the
-            // life of the app.
             var path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Plugins");
             this.m_Session = UnpackSession.Load(path, this.m_LoggingService);
             this.m_Runner = new UnpackRunner(this.m_Session, this.m_LogFeed);
@@ -213,9 +204,6 @@ namespace Steamless.ViewModel
             return new ObservableCollection<PluginSelection>(this.m_Session.Selections);
         }
 
-        /// <summary>
-        /// The feed announces on whichever thread logged; the bound list has to change on the UI one.
-        /// </summary>
         private static void OnUiThread(Action action)
         {
             if (Dispatcher.UIThread.CheckAccess())
@@ -238,13 +226,9 @@ namespace Steamless.ViewModel
         {
             this.m_Runner?.Cancel();
 
-            // A run in flight is cancelled above; disposing its plugins underneath it would
-            // race with the worker, and the process is exiting anyway.
             if (!this.IsUnpacking)
                 this.m_Session?.Dispose();
 
-            // Stop taking changes before the feed stops making them, so a late plugin message
-            // cannot reach a list the window has already let go of.
             this.m_LogLines.Dispose();
             this.m_LogFeed.Dispose();
 
@@ -268,7 +252,15 @@ namespace Steamless.ViewModel
             if (string.IsNullOrEmpty(url))
                 return;
 
-            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+            try
+            {
+                Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+            }
+            catch (Exception ex)
+            {
+                this.m_LogFeed.Add($"Could not open {url}: {ex.Message}", LogMessageType.Error);
+                this.ShowAboutView = false;
+            }
         }
 
         [RelayCommand]
@@ -374,7 +366,21 @@ namespace Steamless.ViewModel
                 return;
             }
 
-            await this.m_Runner.RunAsync(this.Inputs.Select(item => item.Path).ToArray(), selection, this.Options);
+            var run = this.m_Runner.RunAsync(this.Inputs.Select(item => item.Path).ToArray(), selection, this.Options);
+            this.m_RunTask = run;
+            await run;
+        }
+
+        public async Task<bool> StopRunAsync(TimeSpan timeout)
+        {
+            if (!this.IsUnpacking)
+                return true;
+
+            this.m_LogFeed.Add("Finishing the current file before closing…", LogMessageType.Warning);
+            this.m_Runner?.Cancel();
+
+            var run = this.m_RunTask;
+            return await Task.WhenAny(run, Task.Delay(timeout)) == run;
         }
 
         [RelayCommand]

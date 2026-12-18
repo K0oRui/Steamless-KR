@@ -31,22 +31,11 @@ namespace Steamless.Converters
     using System;
     using System.Globalization;
 
-    /// <summary>
-    /// Turns a log level into the part of its presentation a binding asks for. The parameter is
-    /// "Icon" or "Brush"; the table behind it is <see cref="LogMessageTypePresentation"/>.
-    /// </summary>
-    public class LogMessageTypeConverter : IValueConverter
+    public class LogMessageTypeIconConverter : IValueConverter
     {
         public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
         {
-            var entry = LogMessageTypePresentation.For(value);
-
-            return (parameter as string) switch
-            {
-                "Icon" => entry.Icon,
-                "Brush" => entry.Brush,
-                _ => entry,
-            };
+            return LogMessageTypePresentation.For(value).Icon;
         }
 
         public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)

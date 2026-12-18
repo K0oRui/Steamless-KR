@@ -39,21 +39,15 @@ namespace Steamless.View
     using System;
     using System.Collections.Specialized;
 
-    /// <summary>
-    /// The main page. Both of its flyouts animate through <see cref="FlyoutMotion"/>, and the log
-    /// follows its own items, so the page holds no flyout state.
-    /// </summary>
     public partial class MainView : UserControl
     {
+        private const int VisibleInputRows = 3;
+
         private readonly double m_FieldHeight;
         private MainWindowViewModel m_ViewModel;
         private bool m_ScrollPending;
         private bool m_InputLayoutPending;
 
-        /// <summary>
-        /// Where the swap is heading. The Height property itself reads the animated value mid
-        /// fold, so the log fit needs the target or it would size against the frame.
-        /// </summary>
         private double m_InputSwapTarget;
 
         public MainView()
@@ -72,8 +66,6 @@ namespace Steamless.View
                 this.UpdateInputSwap();
                 this.FitLog();
 
-                // The first fit can run before the viewer reports a viewport; one post-layout
-                // pass covers that, so a fresh window never keeps the log at its floor.
                 Dispatcher.UIThread.Post(() => this.FitLog(), DispatcherPriority.Background);
             };
         }
@@ -102,8 +94,6 @@ namespace Steamless.View
 
         private void OnLogCollectionChanged(object sender, NotifyCollectionChangedEventArgs e)
         {
-            // A run can add a burst of lines before the dispatcher gets a turn, so one pending
-            // scroll is enough; scrolling on every add would queue a post per line.
             if (e.Action != NotifyCollectionChangedAction.Add || this.m_ScrollPending)
                 return;
 
@@ -132,11 +122,6 @@ namespace Steamless.View
             }, DispatcherPriority.Background);
         }
 
-        /// <summary>
-        /// Moves the input area between the field and the card. The card is measured without the
-        /// swap's height limit, because the clip would otherwise cap its target at the height it is
-        /// growing from.
-        /// </summary>
         private void UpdateInputSwap()
         {
             if (this.m_ViewModel == null)
@@ -151,6 +136,11 @@ namespace Steamless.View
                 var width = this.InputSwap.Bounds.Width;
                 if (width <= 0)
                     return;
+
+                // The virtualizing panel guesses the height of rows it has not built yet, and the
+                // guess is short, so size the list from its row count before measuring the card.
+                var rows = Math.Min(this.m_ViewModel.Inputs.Count, VisibleInputRows);
+                this.InputList.Height = this.InputList.MaxHeight * rows / VisibleInputRows;
 
                 this.InputCard.Measure(new Size(width, double.PositiveInfinity));
                 this.m_InputSwapTarget = this.InputCard.DesiredSize.Height;
@@ -195,11 +185,15 @@ namespace Steamless.View
                 return;
             }
 
-            // A live resize must not restart the height transition on every frame.
-            var transitions = this.LogGroup.Transitions;
-            this.LogGroup.Transitions = null;
-            this.LogGroup.Height = height;
-            this.LogGroup.Transitions = transitions;
+            SetHeightWithoutTransition(this.LogGroup, height);
+        }
+
+        private static void SetHeightWithoutTransition(Control control, double height)
+        {
+            var transitions = control.Transitions;
+            control.Transitions = null;
+            control.Height = height;
+            control.Transitions = transitions;
         }
 
         private void RemoveInput_Click(object sender, RoutedEventArgs e)
@@ -255,7 +249,6 @@ namespace Steamless.View
 
         private void PluginList_PointerReleased(object sender, PointerReleasedEventArgs e)
         {
-            // A pick ends the interaction, the same way a click outside the flyout does.
             if ((e.Source as Visual)?.FindAncestorOfType<ListBoxItem>(true) != null)
                 FlyoutMotion.Close(this.PluginButton);
         }

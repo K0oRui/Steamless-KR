@@ -36,12 +36,6 @@ namespace Steamless.Controls
     using System.Diagnostics;
     using System.Runtime.CompilerServices;
 
-    /// <summary>
-    /// Fades the top and bottom edges of a scroll viewer while there is more to scroll in that
-    /// direction. Any scroll viewer gets the behaviour by setting the attached property; the
-    /// gradient rebuild and the tween stay here. The band is measured in pixels, so a short list
-    /// and a tall page fade the same strip instead of a share of themselves.
-    /// </summary>
     public static class ScrollFade
     {
         public static readonly AttachedProperty<bool> IsEnabledProperty =
@@ -115,10 +109,6 @@ namespace Steamless.Controls
             States.Remove(viewer);
         }
 
-        /// <summary>
-        /// One viewer's fade. The two alphas are tweened towards their targets rather than set, so
-        /// a fast scroll does not step the mask.
-        /// </summary>
         private sealed class FadeState
         {
             private const double Ramp = 32;
@@ -195,8 +185,9 @@ namespace Steamless.Controls
             private void OnTick(object? sender, EventArgs e)
             {
                 var elapsed = (this.m_Clock.Elapsed - this.m_StartedAt).TotalMilliseconds;
-                var progress = Math.Clamp(elapsed / ShellMotion.Fade.TotalMilliseconds, 0, 1);
-                var eased = ShellMotion.EaseOutCubic(progress);
+                var duration = ShellMotion.Fade.TotalMilliseconds;
+                var progress = duration > 0 ? Math.Clamp(elapsed / duration, 0, 1) : 1;
+                var eased = ShellMotion.EaseOut.Ease(progress);
 
                 this.m_Top = this.m_FromTop + ((this.m_ToTop - this.m_FromTop) * eased);
                 this.m_Bottom = this.m_FromBottom + ((this.m_ToBottom - this.m_FromBottom) * eased);

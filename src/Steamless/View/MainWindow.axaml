@@ -27,12 +27,12 @@
         Title="Steamless-KR"
         Width="620" Height="720" MinWidth="560" MinHeight="620"
         WindowStartupLocation="CenterScreen"
-        Background="#1E1E1E"
+        Background="{StaticResource BgBrush}"
         FontFamily="Segoe UI Variable Text, Segoe UI"
         BorderThickness="0"
         Opacity="0"
         UseLayoutRounding="True"
-        RootCornerRadius="8"
+        RootCornerRadius="0"
         TextOptions.TextRenderingMode="Antialias"
         IsTitleBarVisible="False"
         ExtendClientAreaToDecorationsHint="False"
@@ -43,21 +43,12 @@
         <converters:BoolToOpacityConverter x:Key="BoolToOpacityConverter" />
     </shadui:Window.Resources>
 
-    <Border x:Name="ContentRoot" CornerRadius="8" BorderBrush="{StaticResource Border1Brush}" BorderThickness="1"
+    <Border x:Name="ContentRoot" Background="{StaticResource WindowFadeBrush}" BorderBrush="{StaticResource Border2Brush}" BorderThickness="1"
             PointerPressed="ContentRoot_PointerPressed"
             PointerMoved="ContentRoot_PointerMoved"
             DragDrop.AllowDrop="True"
             DragDrop.DragOver="ContentRoot_DragOver"
             DragDrop.Drop="ContentRoot_Drop">
-        <Border.Background>
-            <LinearGradientBrush StartPoint="50%,0%" EndPoint="50%,100%">
-                <GradientStop Color="#3A266E" Offset="0" />
-                <GradientStop Color="#2A1B4F" Offset="0.12" />
-                <GradientStop Color="#1E1E1E" Offset="0.25" />
-                <GradientStop Color="#1E1E1E" Offset="1" />
-            </LinearGradientBrush>
-        </Border.Background>
-
         <Grid RowDefinitions="44,*">
             <Grid x:Name="TitleBar" Grid.Row="0" ColumnDefinitions="Auto,*,Auto"
                   Background="Transparent"
@@ -89,7 +80,6 @@
                         <Panel>
                             <LucideIcon x:Name="MaximizeIcon" Kind="Square" Size="12" StrokeWidth="2.8"
                                         Foreground="{Binding $parent[Button].Foreground}" />
-                            <!-- Front window at the bottom-left, back window at the top-right. -->
                             <LucideIcon x:Name="RestoreIcon" Kind="Restore" Size="12" StrokeWidth="2.0"
                                         Cap="{x:Static media:PenLineCap.Flat}" IsVisible="False"
                                         Foreground="{Binding $parent[Button].Foreground}" />
