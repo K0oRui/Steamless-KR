@@ -30,28 +30,24 @@ namespace Steamless.Unpacker.Variant3x.Classes
     using Common;
     using System.Runtime.InteropServices;
 
-    /// <summary>
-    /// The SteamStub 3.1 header. The 32-bit and 64-bit stubs lay this struct out identically, so
-    /// one type covers both; the header is always 0xF0 bytes.
-    /// </summary>
     [StructLayout(LayoutKind.Sequential)]
     public struct SteamStubVar31Header
     {
         public uint XorKey;
-        public uint Signature; // 0xC0DEC0DF signature; validates the xor decoding was successful.
+        public uint Signature;
         public ulong ImageBase;
         public ulong AddressOfEntryPoint;
-        public uint BindSectionOffset; // Offset relative to AddressOfEntryPoint, e.g. RVA(AddressOfEntryPoint - BindSectionOffset).
-        public uint Unknown0000; // [Cyanic] Likely the .bind code size.
+        public uint BindSectionOffset;
+        public uint Unknown0000;
         public ulong OriginalEntryPoint;
-        public uint Unknown0001; // [Cyanic] Likely an offset to a string table.
+        public uint Unknown0001;
         public uint PayloadSize;
         public uint DRMPDllOffset;
         public uint DRMPDllSize;
         public uint SteamAppId;
         public uint Flags;
         public uint BindSectionVirtualSize;
-        public uint Unknown0002; // [Cyanic] Likely a hash of some sort.
+        public uint Unknown0002;
         public ulong CodeSectionVirtualAddress;
         public ulong CodeSectionRawSize;
 
@@ -62,10 +58,10 @@ namespace Steamless.Unpacker.Variant3x.Classes
         public byte[] AES_IV;
 
         [MarshalAs(UnmanagedType.ByValArray, SizeConst = 0x10)]
-        public byte[] CodeSectionStolenData; // The first 16 bytes of the code section, moved here before encryption.
+        public byte[] CodeSectionStolenData;
 
         [MarshalAs(UnmanagedType.ByValArray, SizeConst = 0x04)]
-        public uint[] EncryptionKeys; // XTEA keys used for decrypting the SteamDRMP.dll file.
+        public uint[] DrmpXteaKeys;
 
         [MarshalAs(UnmanagedType.ByValArray, SizeConst = 0x08)]
         public uint[] Unknown0003;
@@ -76,10 +72,6 @@ namespace Steamless.Unpacker.Variant3x.Classes
         public ulong LoadLibraryW_Rva;
         public ulong GetProcAddress_Rva;
 
-        /// <summary>
-        /// Projects this layout into the width-independent shape the shared 3.x steps read. This
-        /// header has no TLS flag, so a repaired callback always applies.
-        /// </summary>
         public Stub3xHeader ToStub3xHeader()
         {
             return new Stub3xHeader
@@ -97,8 +89,8 @@ namespace Steamless.Unpacker.Variant3x.Classes
                 AES_Key = this.AES_Key,
                 AES_IV = this.AES_IV,
                 CodeSectionStolenData = this.CodeSectionStolenData,
-                EncryptionKeys = this.EncryptionKeys,
-                HasTlsCallback = 1,
+                DrmpXteaKeys = this.DrmpXteaKeys,
+                RepairsTlsCallback = true,
             };
         }
     }

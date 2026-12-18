@@ -27,10 +27,6 @@
 
 namespace Steamless.API.PE
 {
-    /// <summary>
-    /// One data directory entry of the optional header. Both fields are 32-bit in PE32 and
-    /// PE32+, so one type covers both.
-    /// </summary>
     public struct PeDataDirectory
     {
         public uint VirtualAddress;
@@ -75,17 +71,18 @@ namespace Steamless.API.PE
 
         public const int DosHeaderSize = 0x40;
 
+        public const int NtHeadersOffsetField = 0x3C;
+
+        public const int NtSignatureSize = 4;
+
+        public const int FileHeaderSize = 20;
+
         public const int SectionHeaderSize = 40;
 
         public const int OptionalHeader32Size = 224;
 
         public const int OptionalHeader64Size = 240;
 
-        /// <summary>
-        /// Field offsets inside the optional header. Everything up to ImageBase has the same
-        /// layout in PE32 and PE32+, but the data directory start and the fields between them
-        /// differ, so those go through the bitness switch.
-        /// </summary>
         public const int EntryPointOffset = 16;
 
         public const int BaseOfCodeOffset = 20;
@@ -106,18 +103,23 @@ namespace Steamless.API.PE
 
         public const int DataDirectoryOffset64 = 112;
 
-        /// <summary>
-        /// Directory indices, used to reach the import, certificate and TLS entries.
-        /// </summary>
-        public const int ImportDirectoryIndex = 1;
-
-        public const int CertificateDirectoryIndex = 4;
-
-        public const int TlsDirectoryIndex = 9;
+        public const int DataDirectorySize = 8;
 
         public static int DataDirectoryOffset(bool is64Bit)
         {
             return is64Bit ? DataDirectoryOffset64 : DataDirectoryOffset32;
         }
+
+        public static int DataDirectoryOffset(bool is64Bit, PeDirectory directory)
+        {
+            return DataDirectoryOffset(is64Bit) + ((int)directory * DataDirectorySize);
+        }
+    }
+
+    public enum PeDirectory
+    {
+        Import = 1,
+        Certificate = 4,
+        Tls = 9
     }
 }

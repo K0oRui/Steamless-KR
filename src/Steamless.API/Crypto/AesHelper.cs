@@ -32,6 +32,9 @@ namespace Steamless.API.Crypto
 
     public class AesHelper : IDisposable
     {
+        /// <summary>How many ciphertext bytes a streaming decrypt reads at a time.</summary>
+        public const int ChunkSize = 0x10000;
+
         private readonly byte[] m_OriginalKey;
         private readonly byte[] m_OriginalIv;
         private byte[] m_WorkingIv;
@@ -83,7 +86,6 @@ namespace Steamless.API.Crypto
 
             try
             {
-                // Transform into a separate buffer so input and output never alias.
                 var transformed = new byte[source.Length];
                 using (var decryptor = this.m_AesCryptoProvider.CreateDecryptor())
                 {
@@ -108,8 +110,6 @@ namespace Steamless.API.Crypto
         /// </summary>
         public bool Decrypt(byte[] prefix, ReadOnlyMemory<byte> source, int sourceLength, byte[] destination, int destinationLength, CipherMode mode, PaddingMode padding)
         {
-            const int ChunkSize = 0x10000;
-
             ICryptoTransform decryptor = null;
 
             try

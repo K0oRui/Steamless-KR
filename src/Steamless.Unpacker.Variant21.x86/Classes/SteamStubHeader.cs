@@ -29,15 +29,9 @@ namespace Steamless.Unpacker.Variant21.x86.Classes
 {
     using System.Runtime.InteropServices;
 
-    /// <summary>
-    /// The standard 2.1 header, which includes the LoadLibraryW field. The D0 variant drops that
-    /// field, making it 4 bytes smaller, and is selected when (structSize / 4) == 0xD0.
-    /// </summary>
     [StructLayout(LayoutKind.Sequential)]
     public struct SteamStub32Var21Header : ISteamStub32Var21Header
     {
-        // XorKey starts the block. The Get*/LoadLibrary* fields below it are import addresses,
-        // zero when the stub does not import that API.
         public uint XorKey;
         public uint GetModuleHandleA;
         public uint GetModuleHandleW;
@@ -46,7 +40,7 @@ namespace Steamless.Unpacker.Variant21.x86.Classes
         public uint LoadLibraryW;
         public uint BindSectionVirtualAddress;
         public uint BindStartFunctionSize;
-        public uint PayloadKeyMatch; // Matches the first 4 bytes of the payload data.
+        public uint PayloadKeyMatch;
         public uint PayloadDataVirtualAddress;
         public uint PayloadDataSize;
         public uint SteamAppID;
@@ -55,30 +49,20 @@ namespace Steamless.Unpacker.Variant21.x86.Classes
         [MarshalAs(UnmanagedType.ByValArray, SizeConst = 0x08)]
         public byte[] SteamAppIDString;
 
-        // Offsets into the payload data; the stored values are the VA and size of the SteamDRMP.dll data.
-        public uint SteamDRMPDllVirtualAddress;
-        public uint SteamDRMPDllSize;
-        public uint XTeaKeys; // Offset into the payload data where the XTEA key array begins.
-
-        // StubData has no fixed size: it depends on the stub version and the options used, so the
-        // caller slices the rest of the header instead of marshalling it.
+        public uint DrmpVaPayloadOffset;
+        public uint DrmpSizePayloadOffset;
+        public uint XTeaKeysPayloadOffset;
 
         uint ISteamStub32Var21Header.PayloadDataVirtualAddress => PayloadDataVirtualAddress;
         uint ISteamStub32Var21Header.PayloadDataSize => PayloadDataSize;
-        uint ISteamStub32Var21Header.SteamDRMPDllVirtualAddress => SteamDRMPDllVirtualAddress;
-        uint ISteamStub32Var21Header.SteamDRMPDllSize => SteamDRMPDllSize;
-        uint ISteamStub32Var21Header.XTeaKeys => XTeaKeys;
+        uint ISteamStub32Var21Header.DrmpVaPayloadOffset => DrmpVaPayloadOffset;
+        uint ISteamStub32Var21Header.DrmpSizePayloadOffset => DrmpSizePayloadOffset;
+        uint ISteamStub32Var21Header.XTeaKeysPayloadOffset => XTeaKeysPayloadOffset;
     }
 
-    /// <summary>
-    /// The 2.1 header without the LoadLibraryW field, 4 bytes smaller than the standard one.
-    /// Selected when (structSize / 4) == 0xD0.
-    /// </summary>
     [StructLayout(LayoutKind.Sequential)]
     public struct SteamStub32Var21Header_D0Variant : ISteamStub32Var21Header
     {
-        // XorKey starts the block. The Get*/LoadLibrary* fields below it are import addresses,
-        // zero when the stub does not import that API.
         public uint XorKey;
         public uint GetModuleHandleA;
         public uint GetModuleHandleW;
@@ -86,7 +70,7 @@ namespace Steamless.Unpacker.Variant21.x86.Classes
         public uint LoadLibraryA;
         public uint BindSectionVirtualAddress;
         public uint BindStartFunctionSize;
-        public uint PayloadKeyMatch; // Matches the first 4 bytes of the payload data.
+        public uint PayloadKeyMatch;
         public uint PayloadDataVirtualAddress;
         public uint PayloadDataSize;
         public uint SteamAppID;
@@ -95,18 +79,14 @@ namespace Steamless.Unpacker.Variant21.x86.Classes
         [MarshalAs(UnmanagedType.ByValArray, SizeConst = 0x08)]
         public byte[] SteamAppIDString;
 
-        // Offsets into the payload data; the stored values are the VA and size of the SteamDRMP.dll data.
-        public uint SteamDRMPDllVirtualAddress;
-        public uint SteamDRMPDllSize;
-        public uint XTeaKeys; // Offset into the payload data where the XTEA key array begins.
-
-        // StubData has no fixed size: it depends on the stub version and the options used, so the
-        // caller slices the rest of the header instead of marshalling it.
+        public uint DrmpVaPayloadOffset;
+        public uint DrmpSizePayloadOffset;
+        public uint XTeaKeysPayloadOffset;
 
         uint ISteamStub32Var21Header.PayloadDataVirtualAddress => PayloadDataVirtualAddress;
         uint ISteamStub32Var21Header.PayloadDataSize => PayloadDataSize;
-        uint ISteamStub32Var21Header.SteamDRMPDllVirtualAddress => SteamDRMPDllVirtualAddress;
-        uint ISteamStub32Var21Header.SteamDRMPDllSize => SteamDRMPDllSize;
-        uint ISteamStub32Var21Header.XTeaKeys => XTeaKeys;
+        uint ISteamStub32Var21Header.DrmpVaPayloadOffset => DrmpVaPayloadOffset;
+        uint ISteamStub32Var21Header.DrmpSizePayloadOffset => DrmpSizePayloadOffset;
+        uint ISteamStub32Var21Header.XTeaKeysPayloadOffset => XTeaKeysPayloadOffset;
     }
 }

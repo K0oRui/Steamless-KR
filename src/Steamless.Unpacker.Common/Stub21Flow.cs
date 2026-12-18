@@ -32,13 +32,7 @@ namespace Steamless.Unpacker.Common
     using API.PE;
     using API.Services;
     using System;
-    using System.Collections.Generic;
 
-    /// <summary>
-    /// The 2.1 stub keeps its SteamDRMP.dll pointer, sizes and offset table inside the decrypted
-    /// payload rather than in the stub header. Its steps read from the payload, then reuse the 3.x
-    /// decrypt and code-section code.
-    /// </summary>
     public static class Stub21Flow
     {
         private const int AesIvSize = 16;
@@ -51,9 +45,9 @@ namespace Steamless.Unpacker.Common
         public static bool TryDecryptDrmp(
             PeImage file,
             byte[] payload,
-            uint drmpOffsetField,
-            uint drmpSizeField,
-            uint xteaKeysField,
+            uint drmpVaPayloadOffset,
+            uint drmpSizePayloadOffset,
+            uint xteaKeysPayloadOffset,
             SteamlessOptions options,
             LoggingService logService,
             out byte[] drmp)
@@ -62,20 +56,18 @@ namespace Steamless.Unpacker.Common
 
             try
             {
-                // These are offsets into the payload, not file offsets. They are attacker controlled.
-                if (!PeHelpers.IsValidRange(payload, drmpOffsetField, 4) ||
-                    !PeHelpers.IsValidRange(payload, drmpSizeField, 4) ||
-                    xteaKeysField > payload.Length)
+                if (!PeHelpers.IsValidRange(payload, drmpVaPayloadOffset, 4) ||
+                    !PeHelpers.IsValidRange(payload, drmpSizePayloadOffset, 4) ||
+                    xteaKeysPayloadOffset > payload.Length)
                 {
                     logService.OnAddLogMessage(null, new LogMessageEventArgs(" --> SteamDRMP offsets point outside the payload.", LogMessageType.Error));
                     return false;
                 }
 
-                var drmpVa = BitConverter.ToUInt32(payload, (int)drmpOffsetField);
-                var drmpSize = BitConverter.ToUInt32(payload, (int)drmpSizeField);
+                var drmpVa = BitConverter.ToUInt32(payload, (int)drmpVaPayloadOffset);
+                var drmpSize = BitConverter.ToUInt32(payload, (int)drmpSizePayloadOffset);
 
-                // XTEA consumes 8 bytes per block; drop any partial block so the decrypt stays in bounds.
-                drmpSize &= 0xFFFFFFF8;
+                drmpSize = (uint)StubCrypto.AlignToXteaBlocks(drmpSize);
 
                 var drmpOffset = file.FileOffsetFromRva(file.RvaFromVa(drmpVa));
                 if (drmpSize == 0 || !file.TryRead(drmpOffset, drmpSize, out _))
@@ -86,10 +78,10 @@ namespace Steamless.Unpacker.Common
 
                 logService.OnAddLogMessage(null, new LogMessageEventArgs(" --> SteamDRMP.dll found.", LogMessageType.Debug));
 
-                var keyCount = (payload.Length - (int)xteaKeysField) / 4;
+                var keyCount = (payload.Length - (int)xteaKeysPayloadOffset) / 4;
                 var xteaKeys = new uint[keyCount];
                 for (var x = 0; x < keyCount; x++)
-                    xteaKeys[x] = BitConverter.ToUInt32(payload, (int)xteaKeysField + (x * 4));
+                    xteaKeys[x] = BitConverter.ToUInt32(payload, (int)xteaKeysPayloadOffset + (x * 4));
 
                 return Stub3xFlow.TryDecryptDrmp(file, drmpOffset, drmpSize, xteaKeys, options, logService, out drmp);
             }
@@ -105,10 +97,10 @@ namespace Steamless.Unpacker.Common
         /// section address of zero means the stub does not know it, and the original entry point
         /// always sits inside the code section, so that becomes the fallback.
         /// </summary>
-        public static bool TryPrepareCodeSection(
+        public static bool TryRemoveBindAndDecryptCodeSection(
             PeImage file,
             byte[] payload,
-            IReadOnlyList<int> offsets,
+            Stub21PayloadLayout layout,
             BindSection bind,
             SteamlessOptions options,
             LoggingService logService)
@@ -118,18 +110,18 @@ namespace Steamless.Unpacker.Common
 
             PeSection codeSection;
 
-            if (offsets[3] != 0)
+            if (layout.CodeSectionVa != 0)
             {
-                var sectionRva = file.RvaFromVa(BitConverter.ToUInt32(payload, offsets[3]));
+                var sectionRva = file.RvaFromVa(BitConverter.ToUInt32(payload, layout.CodeSectionVa));
                 codeSection = file.FindSectionAtRva(sectionRva);
-                if (codeSection == null || !codeSection.IsValid)
+                if (codeSection == null || !codeSection.HasRawData)
                     return false;
             }
             else
             {
-                var originalEntry = BitConverter.ToUInt32(payload, offsets[2]);
+                var originalEntry = BitConverter.ToUInt32(payload, layout.OriginalEntryPoint);
                 codeSection = file.FindSectionAtRva(file.RvaFromVa(originalEntry));
-                if (codeSection == null || !codeSection.IsValid)
+                if (codeSection == null || !codeSection.HasRawData)
                     return false;
 
                 logService.OnAddLogMessage(null, new LogMessageEventArgs($" --> Code section VA offset was 0. Used OEP 0x{originalEntry:X8} instead.", LogMessageType.Debug));
@@ -137,10 +129,9 @@ namespace Steamless.Unpacker.Common
 
             logService.OnAddLogMessage(null, new LogMessageEventArgs($" --> {codeSection.Name} is the main code section.", LogMessageType.Debug));
 
-            var flags = BitConverter.ToUInt32(payload, offsets[0]);
             var sectionData = file.ReadSection(codeSection);
 
-            if (!StubDrmFlags.EncryptsCodeSectionV21(flags))
+            if (!layout.EncryptsCodeSection(payload))
             {
                 logService.OnAddLogMessage(null, new LogMessageEventArgs($" --> {codeSection.Name} section is not encrypted.", LogMessageType.Debug));
                 return true;
@@ -149,17 +140,15 @@ namespace Steamless.Unpacker.Common
             logService.OnAddLogMessage(null, new LogMessageEventArgs($" --> {codeSection.Name} section is encrypted.", LogMessageType.Debug));
 
             var aesKey = new byte[32];
-            Buffer.BlockCopy(payload, offsets[5], aesKey, 0, 32);
+            Buffer.BlockCopy(payload, layout.AesKey, aesKey, 0, 32);
             var aesIv = new byte[AesIvSize];
-            Buffer.BlockCopy(payload, offsets[6], aesIv, 0, AesIvSize);
+            Buffer.BlockCopy(payload, layout.AesIv, aesIv, 0, AesIvSize);
             var stolenBlock = new byte[AesIvSize];
-            Buffer.BlockCopy(payload, offsets[7], stolenBlock, 0, AesIvSize);
-            var encryptedSize = BitConverter.ToUInt32(payload, offsets[4]);
+            Buffer.BlockCopy(payload, layout.StolenBlock, stolenBlock, 0, AesIvSize);
+            var encryptedSize = BitConverter.ToUInt32(payload, layout.CodeSectionSize);
 
             var sectionOffset = file.FileOffsetFromRva(codeSection.VirtualAddress);
 
-            // 2.1 counts only the bytes it left in the section; the stolen block completes the
-            // plaintext, so the output is one block longer than what the file holds.
             var outputSize = encryptedSize + (ulong)stolenBlock.Length;
             if (!CodeSectionDecryptor.TryDecrypt(file, stolenBlock, sectionOffset, encryptedSize, outputSize, sectionData, aesKey, aesIv, logService))
                 return false;

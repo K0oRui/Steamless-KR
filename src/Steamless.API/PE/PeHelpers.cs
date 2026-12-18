@@ -29,13 +29,8 @@ namespace Steamless.API.PE
     using System.IO;
     using System.Runtime.InteropServices;
 
-    /// <summary>
-    /// PE logic that does not need a parsed image: pattern scanning, range checks, the file
-    /// checksum and struct marshalling.
-    /// </summary>
     public static class PeHelpers
     {
-
         /// <summary>
         /// True when [offset, offset + size) lies inside the buffer. Stub headers supply
         /// attacker-controlled sizes, so callers check before they allocate or copy.
@@ -54,7 +49,6 @@ namespace Steamless.API.PE
         {
             var size = Marshal.SizeOf<T>();
 
-            // A negative offset passes a naive bounds check but makes Marshal.Copy throw.
             if (data == null || offset < 0 || size > data.Length - offset)
                 return default;
 
@@ -70,22 +64,28 @@ namespace Steamless.API.PE
             }
         }
 
+        public const int ChecksumReadSize = 0x100000;
+
         /// <summary>
-        /// Folds a stream into the PE checksum. The caller zeroes the checksum field first; the
-        /// save path does that before the file replaces the original.
+        /// The PE checksum of the whole stream, reading the four bytes at
+        /// <paramref name="checksumOffset"/> as zero. Leaves the stream position at the end.
         /// </summary>
-        internal static uint ComputePeChecksum(Stream stream)
+        internal static uint ComputePeChecksum(Stream stream, long checksumOffset)
         {
-            // Even-sized, so every full read starts on a word boundary. Only the final short read
-            // can leave an odd byte over.
-            var buffer = new byte[0x100000];
+            var buffer = new byte[ChecksumReadSize];
             uint checksum = 0;
+
+            stream.Position = 0;
 
             while (true)
             {
+                var start = stream.Position;
                 var read = stream.ReadAtLeast(buffer, buffer.Length, false);
                 if (read <= 0)
                     break;
+
+                for (var field = Math.Max(checksumOffset, start); field < Math.Min(checksumOffset + 4, start + read); field++)
+                    buffer[field - start] = 0;
 
                 var pairs = read & ~1;
                 for (var i = 0; i < pairs; i += 2)
@@ -130,8 +130,6 @@ namespace Steamless.API.PE
                 var patternData = new byte[length];
                 var patternMask = new bool[length];
 
-                // A '?' in either nibble of a pair makes the whole byte a wildcard. Any other
-                // non-hex character makes the pattern malformed.
                 for (var i = 0; i < length; i++)
                 {
                     if (hex[i * 2] == '?' || hex[i * 2 + 1] == '?')
@@ -146,8 +144,6 @@ namespace Steamless.API.PE
                     patternMask[i] = true;
                 }
 
-                // Jump to occurrences of the first fixed byte; every pattern here starts with one,
-                // and IndexOf is vectorized.
                 var anchor = Array.FindIndex(patternMask, m => m);
                 if (anchor < 0)
                     return 0;
@@ -157,8 +153,6 @@ namespace Steamless.API.PE
 
                 while (start <= lastPossible)
                 {
-                    // A window starting at i puts the anchor byte at i + anchor, so the
-                    // candidate range is [anchor, lastPossible + anchor].
                     var candidate = Array.IndexOf(data, patternData[anchor], start + anchor, lastPossible - start + 1);
                     if (candidate < 0)
                         return -1;

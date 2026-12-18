@@ -6,11 +6,6 @@
     using Steamless.API.Model;
     using Steamless.API.Services;
 
-    /// <summary>
-    /// The app's run: it hands back the report, ends a multi-file run with one total, logs a
-    /// cancellation, contains a throw and refuses a second start. The plugins are in memory, so a
-    /// check owns the timing and no host is involved.
-    /// </summary>
     internal static class UnpackRunnerTests
     {
         public static void ARunReturnsItsReport()
@@ -27,7 +22,7 @@
             var runningInside = false;
             plugin.OnProcess = () => runningInside = runner.IsRunning;
 
-            var report = runner.RunAsync(new[] { file }, session.Selections[0], new SteamlessOptions()).GetAwaiter().GetResult();
+            var report = runner.RunAsync(new[] { file }, session.Automatic, new SteamlessOptions()).GetAwaiter().GetResult();
 
             Assert.True(report != null, "a report");
             Assert.Equal(1, report!.Outcomes.Count, "outcomes");
@@ -49,7 +44,7 @@
             using var session = new UnpackSession(new SteamlessPlugin[] { plugin }, service);
             var runner = new UnpackRunner(session, feed);
 
-            var report = runner.RunAsync(new[] { first, second }, session.Selections[0], new SteamlessOptions()).GetAwaiter().GetResult();
+            var report = runner.RunAsync(new[] { first, second }, session.Automatic, new SteamlessOptions()).GetAwaiter().GetResult();
 
             Assert.Equal(2, report!.Outcomes.Count, "outcomes");
 
@@ -70,18 +65,16 @@
             using var session = new UnpackSession(new SteamlessPlugin[] { plugin }, service);
             var runner = new UnpackRunner(session, feed);
 
-            // Cancelling while the plugin holds the first file leaves the run to stop before the
-            // second one, the same boundary a cancel button owns.
             plugin.OnProcess = runner.Cancel;
 
-            var report = runner.RunAsync(new[] { first, second }, session.Selections[0], new SteamlessOptions()).GetAwaiter().GetResult();
+            var report = runner.RunAsync(new[] { first, second }, session.Automatic, new SteamlessOptions()).GetAwaiter().GetResult();
 
             Assert.True(report == null, "no report");
             Assert.False(runner.IsRunning, "the run has stopped");
             Assert.True(feed.Entries.Any(entry => entry.Message == "Unpack cancelled."), "the cancel line");
         }
 
-        public static void ARunThatThrowsIsContained()
+        public static void ARunOnADisposedSessionIsContained()
         {
             using var dir = new TestDirectory();
             var file = dir.Write("game.exe", PeBuilder.Build(false, null, PeBuilder.Sections));
@@ -92,11 +85,9 @@
             using var session = new UnpackSession(new SteamlessPlugin[] { plugin }, service);
             var runner = new UnpackRunner(session, feed);
 
-            // A disposed session fails before a plugin is reached, which is the case the session's
-            // own per-plugin guard cannot cover.
             session.Dispose();
 
-            var report = runner.RunAsync(new[] { file }, session.Selections[0], new SteamlessOptions()).GetAwaiter().GetResult();
+            var report = runner.RunAsync(new[] { file }, session.Automatic, new SteamlessOptions()).GetAwaiter().GetResult();
 
             Assert.True(report == null, "no report");
             Assert.False(runner.IsRunning, "the run has stopped");
@@ -115,9 +106,9 @@
             var runner = new UnpackRunner(session, feed);
 
             UnpackReport? second = null;
-            plugin.OnProcess = () => second = runner.RunAsync(new[] { file }, session.Selections[0], new SteamlessOptions()).GetAwaiter().GetResult();
+            plugin.OnProcess = () => second = runner.RunAsync(new[] { file }, session.Automatic, new SteamlessOptions()).GetAwaiter().GetResult();
 
-            var first = runner.RunAsync(new[] { file }, session.Selections[0], new SteamlessOptions()).GetAwaiter().GetResult();
+            var first = runner.RunAsync(new[] { file }, session.Automatic, new SteamlessOptions()).GetAwaiter().GetResult();
 
             Assert.True(first != null, "the first run reports");
             Assert.True(second == null, "the second run is refused");

@@ -27,10 +27,6 @@
 
 namespace Steamless.Unpacker.Common
 {
-    /// <summary>
-    /// The 3.x header fields the shared steps read. The 3.0 and 3.1 structs differ in field width
-    /// and in two fields, so each plugin projects its own struct into this shape.
-    /// </summary>
     public struct Stub3xHeader
     {
         public uint Signature;
@@ -59,12 +55,8 @@ namespace Steamless.Unpacker.Common
 
         public byte[] CodeSectionStolenData;
 
-        public uint[] EncryptionKeys;
+        public uint[] DrmpXteaKeys;
 
-        /// <summary>
-        /// Non-zero when the file was protected with a TLS callback. The 3.0 header carries this
-        /// flag; the 3.1 header has none and always repairs.
-        /// </summary>
-        public uint HasTlsCallback;
+        public bool RepairsTlsCallback;
     }
 }

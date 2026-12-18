@@ -3,15 +3,19 @@
     using System;
     using System.IO;
     using Steamless.API.PE;
+    using Steamless.API.Model;
     using Steamless.API.Services;
+    using Steamless.Unpacker.Common;
 
-    /// <summary>
-    /// Checks the one place the tool reads a file and the one place it writes bytes. The fixtures are
-    /// built by <see cref="PeBuilder"/>, so every case is a real PE image of a known shape.
-    /// </summary>
     internal static class PeImageTests
     {
         private const int FileHeader = PeBuilder.NtOffset + 4;
+
+        private const int ImportLookupTableField = 0;
+
+        private const int ImportNameField = 12;
+
+        private const int ImportAddressTableField = 16;
 
         private const int Optional = PeBuilder.NtOffset + 24;
 
@@ -60,8 +64,6 @@
             ExpectFailure("optional header past EOF", Mutate(good, b => PeBuilder.WriteUInt16(b, FileHeader + 16, 0xFFFF)), PeLoadFailure.OptionalHeaderOutsideFile);
             ExpectFailure("optional header too small", Mutate(good, b => PeBuilder.WriteUInt16(b, FileHeader + 16, 200)), PeLoadFailure.OptionalHeaderTruncated);
 
-            // A zero-size optional header at the end of the file must return a rejection instead
-            // of reaching the magic-word read and throwing.
             var emptyOptional = good[..Optional];
             PeBuilder.WriteUInt16(emptyOptional, FileHeader + 16, 0);
             ExpectFailure("optional header at EOF", emptyOptional, PeLoadFailure.OptionalHeaderOutsideFile);
@@ -75,7 +77,6 @@
 
         public static void AcceptsBodylessSectionAtOffsetZero()
         {
-            // A section with no body may point anywhere, including zero; it writes nothing back.
             var bytes = Mutate(
                 PeBuilder.Build(false, null, PeBuilder.Sections),
                 b =>
@@ -91,9 +92,6 @@
 
         public static void SaveTreatsABodylessLastSectionAsTheEndOfTheSections()
         {
-            // The last section has no body and points at zero, which the reader allows. The save
-            // must not take that pointer as the overlay start, or it appends the whole input to
-            // itself and the unpacked file comes out twice the size.
             var bytes = PeBuilder.Build(false, null, new[]
             {
                 (".text", 0x1000u, PeBuilder.Pattern(0x11, 0x200)),
@@ -114,11 +112,10 @@
 
         public static void RepairsHeaderPointersAfterSectionRemoval()
         {
-            // One import descriptor in .rdata that the repair can find, plus a .bind section to remove.
             var rdata = PeBuilder.Pattern(0x33, 0x200);
-            PeBuilder.WriteUInt32(rdata, 0, 0x2080); // OriginalFirstThunk
-            PeBuilder.WriteUInt32(rdata, 12, 0x2100); // Name
-            PeBuilder.WriteUInt32(rdata, 16, 0x2080); // FirstThunk
+            PeBuilder.WriteUInt32(rdata, ImportLookupTableField, 0x2080);
+            PeBuilder.WriteUInt32(rdata, ImportNameField, 0x2100);
+            PeBuilder.WriteUInt32(rdata, ImportAddressTableField, 0x2080);
             Array.Copy(System.Text.Encoding.ASCII.GetBytes("kernel32.dll\0"), 0, rdata, 0x100, 13);
 
             var original = PeBuilder.Build(false, PeBuilder.Pattern(0x77, 0x40), new[]
@@ -133,7 +130,7 @@
 
             var bind = image.FindSection(".bind")!;
             image.ImportTable = new PeDataDirectory(bind.VirtualAddress, 0x28);
-            image.CertificateTable = new PeDataDirectory(0x1234, 0x20);
+            image.CertificateTable = new PeDataDirectory(bind.PointerToRawData + bind.SizeOfRawData + 0x10, 0x20);
 
             Assert.True(image.RemoveSection(bind), "the section was not removed");
             image.RebuildSections();
@@ -150,9 +147,8 @@
             var overlayStart = last.PointerToRawData + last.SizeOfRawData;
 
             Assert.Equal(rdataSection.VirtualAddress, reloaded.ImportTable.VirtualAddress, "saved import table");
-            Assert.Equal(overlayStart, reloaded.CertificateTable.VirtualAddress, "saved certificate table");
+            Assert.Equal(overlayStart + 0x10, reloaded.CertificateTable.VirtualAddress, "saved certificate table");
 
-            // The overlay moved up over the removed section and is still the overlay's bytes.
             Assert.BytesInRange(0x77, File.ReadAllBytes(output), (int)overlayStart, 0x40, "overlay after the removal");
         }
 
@@ -187,7 +183,6 @@
 
             var saved = File.ReadAllBytes(output);
 
-            // Headers must not move: the replacement only changes the section body.
             Assert.SameBytes(original[..PeBuilder.HeadersSize], saved[..PeBuilder.HeadersSize], "headers");
             Assert.BytesInRange(0x99, saved, 0x600, 0x200, "replaced .data body");
             Assert.BytesInRange(0x11, saved, 0x400, 0x200, "untouched .text body");
@@ -195,9 +190,8 @@
 
         public static void SaveComputesAndClearsTheChecksum()
         {
-            // One extra overlay byte makes the file length odd, which tests the checksum's final-byte
-            // padding.
-            var original = PeBuilder.Build(false, new byte[] { 0xAA }, PeBuilder.Sections);
+            var oddLengthOverlay = new byte[] { 0xAA };
+            var original = PeBuilder.Build(false, oddLengthOverlay, PeBuilder.Sections);
             PeBuilder.WriteUInt32(original, PeBuilder.CheckSumOffset, 0xDEADBEEF);
 
             using var dir = new TestDirectory();
@@ -242,6 +236,24 @@
             Assert.Equal((byte)0x99, File.ReadAllBytes(after)[0x600], "the replacement did not reach the file");
         }
 
+        public static void AReadAfterReplaceReturnsTheReplacement()
+        {
+            var original = PeBuilder.Build(false, null, PeBuilder.Sections);
+
+            using var dir = new TestDirectory();
+            var image = PeImage.Load(dir.Write("input.exe", original)).Image!;
+            var data = image.FindSection(".data")!;
+
+            var first = image.ReadSection(data);
+            first[0] = 0x99;
+            image.ReplaceSection(data, first);
+
+            var second = image.ReadSection(data);
+            Assert.Equal((byte)0x99, second[0], "the second read lost the first edit");
+            Assert.True(!ReferenceEquals(first, second), "the read handed out the stored body");
+            Assert.Equal(first.Length, second.Length, "read length");
+        }
+
         public static void ReplaceSectionRejectsAForeignOrOversizedBody()
         {
             var original = PeBuilder.Build(false, null, PeBuilder.Sections);
@@ -284,11 +296,42 @@
             Assert.BytesInRange(0x11, saved, 0x400, 0x200, "remaining .text body");
         }
 
+        public static void ImageSizeCoversALastSectionWithNoVirtualSize()
+        {
+            var bytes = PeBuilder.Build(false, null, PeBuilder.Sections);
+            PeBuilder.WriteUInt32(bytes, SectionTable + 40 + 8, 0);
+
+            using var dir = new TestDirectory();
+            var image = PeImage.Load(dir.Write("input.exe", bytes)).Image!;
+            image.RebuildSections(false);
+
+            Assert.Equal(0x3000u, image.SizeOfImage, "image size must cover the raw size the loader maps");
+        }
+
+        public static void BindIsKeptWhenSectionsFollowIt()
+        {
+            var sections = new[]
+            {
+                (".text", 0x1000u, PeBuilder.Pattern(0x11, 0x200)),
+                (".bind", 0x2000u, PeBuilder.Pattern(0x44, 0x200)),
+                (".data", 0x3000u, PeBuilder.Pattern(0x22, 0x200)),
+            };
+
+            using var dir = new TestDirectory();
+            var middle = PeImage.Load(dir.Write("middle.exe", PeBuilder.Build(false, null, sections))).Image!;
+            var bind = BindSection.Open(middle)!;
+            Assert.True(bind.Remove(middle, new SteamlessOptions(), new LoggingService()), "a kept bind is not a failure");
+            Assert.False(bind.Removed, "a .bind with sections after it was removed");
+            Assert.Equal((ushort)3, middle.NumberOfSections, "section count");
+
+            var last = PeImage.Load(dir.Write("last.exe", PeBuilder.Build(false, null, sections[..2]))).Image!;
+            var lastBind = BindSection.Open(last)!;
+            Assert.True(lastBind.Remove(last, new SteamlessOptions(), new LoggingService()), "removal failed");
+            Assert.True(lastBind.Removed, "a trailing .bind was kept");
+        }
+
         public static void SaveHandlesARealignedSectionAtTheEndOfTheFile()
         {
-            // A section whose declared size is not aligned and that ends the file: realigning
-            // rounds the size up past the bytes the file holds, and the save must pad, not read
-            // past the buffer.
             var bytes = PeBuilder.Build(false, null, new[] { (".text", 0x1000u, PeBuilder.Pattern(0x11, 0x1F0)) });
             Array.Resize(ref bytes, PeBuilder.HeadersSize + 0x1F0);
             PeBuilder.WriteUInt32(bytes, SectionTable + 16, 0x1F0);
@@ -297,7 +340,6 @@
             var image = PeImage.Load(dir.Write("input.exe", bytes)).Image!;
             image.RebuildSections();
 
-            // Reading the section after the realign must not run past the buffer either.
             var body = image.ReadSection(image.FindSection(".text")!);
             Assert.Equal(0x200, body.Length, "section buffer size");
             Assert.BytesInRange(0x11, body, 0, 0x1F0, "section body read");
@@ -314,9 +356,7 @@
 
         public static void SaveChecksumsAFileLargerThanOneRead()
         {
-            // The checksum helper reads a megabyte at a time; a file that spans several reads has
-            // to fold the same value as one read would.
-            var original = PeBuilder.Build(false, PeBuilder.Pattern(0xA7, (0x100000 * 2) + 0x201), PeBuilder.Sections);
+            var original = PeBuilder.Build(false, PeBuilder.Pattern(0xA7, (PeHelpers.ChecksumReadSize * 2) + 0x201), PeBuilder.Sections);
 
             using var dir = new TestDirectory();
             var image = PeImage.Load(dir.Write("input.exe", original)).Image!;
@@ -342,10 +382,6 @@
             return copy;
         }
 
-        /// <summary>
-        /// The PE checksum written a second time, straight from the spec, so a change in the
-        /// production fold shows up here instead of in a file the loader never validates.
-        /// </summary>
         private static uint ComputeChecksum(byte[] file)
         {
             ulong sum = 0;
@@ -353,7 +389,6 @@
 
             for (var x = 0; x < pairs; x += 2)
             {
-                // The field is four bytes, so both words that cover it are read as zero.
                 var inField = x >= PeBuilder.CheckSumOffset && x < PeBuilder.CheckSumOffset + 4;
                 var word = inField ? 0u : (uint)(file[x] | (file[x + 1] << 8));
                 sum += word;

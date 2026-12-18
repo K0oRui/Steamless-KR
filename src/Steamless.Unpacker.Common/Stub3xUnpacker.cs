@@ -32,11 +32,6 @@ namespace Steamless.Unpacker.Common
     using API.PE;
     using System;
 
-    /// <summary>
-    /// The steps the 3.0 and 3.1 stubs share. Their headers describe the same layout at different
-    /// widths, so one search finds the header and one sequence consumes it. A variant supplies its
-    /// accepted header sizes and its struct decoding.
-    /// </summary>
     public abstract class Stub3xUnpacker : StubUnpacker<Stub3xRun>
     {
         /// <summary>
@@ -56,7 +51,6 @@ namespace Steamless.Unpacker.Common
         /// </remarks>
         protected abstract bool TryDecodeHeader(Stub3xRun run, byte[] data);
 
-        /// <summary>SteamStub 3.x shipped in both widths, so neither rules this plugin out.</summary>
         protected override bool AcceptsBitness(PeImage file) => true;
 
         protected override bool CanUnpack(PeImage file, BindSection bind)
@@ -64,11 +58,6 @@ namespace Steamless.Unpacker.Common
             return this.ResolveHeaderSize(file, bind) != 0;
         }
 
-        /// <summary>
-        /// Looks for the header in the three places a 3.x stub keeps it: before the entry point,
-        /// before a TLS callback, and anywhere in `.bind`. The order matters, because the first two
-        /// are exact and the third is a scan.
-        /// </summary>
         protected override bool ReadHeader(Stub3xRun run)
         {
             this.Step(run, "Read and validate the SteamStub header.");
@@ -77,45 +66,39 @@ namespace Steamless.Unpacker.Common
             if (headerSize == 0)
                 return false;
 
-            // Attempt 1: the header sits immediately before the entry point.
-            var offset = run.File.FileOffsetFromRva(run.File.AddressOfEntryPoint);
-            if (offset >= headerSize &&
-                run.File.TryRead(offset - headerSize, headerSize, out var window))
-            {
-                if (this.TryDecodeHeader(run, window.ToArray()))
-                {
-                    run.StubStartRva = run.File.AddressOfEntryPoint;
-                    return true;
-                }
-            }
+            return this.TryHeaderBeforeEntryPoint(run, headerSize)
+                || this.TryHeaderBeforeTlsCallback(run, headerSize)
+                || this.TryHeaderInBind(run, headerSize);
+        }
 
-            // Attempt 2: the stub starts at a TLS callback instead.
-            if (run.File.TlsCallbacks.Count > 0)
-            {
-                offset = run.File.FileOffsetFromRva(run.File.RvaFromVa(run.File.TlsCallbacks[0]));
-                if (offset >= headerSize &&
-                    run.File.TryRead(offset - headerSize, headerSize, out window))
-                {
-                    if (this.TryDecodeHeader(run, window.ToArray()))
-                    {
-                        run.TlsEntryPoint = run.File.RvaFromVa(run.File.TlsCallbacks[0]);
-                        run.StubStartRva = run.TlsEntryPoint;
+        private bool TryHeaderBeforeEntryPoint(Stub3xRun run, uint headerSize)
+        {
+            if (!this.TryDecodeHeaderBefore(run, run.File.AddressOfEntryPoint, headerSize))
+                return false;
 
-                        // The repair only applies when the header asks for it. The 3.1 header has
-                        // no such flag and projects one, so its callbacks are always repaired. If
-                        // the repair fails, for example when the XOR pattern is missing, the write
-                        // step falls back to the header entry point.
-                        if (run.Header.HasTlsCallback == 1)
-                            run.TlsEntryPointOverride = TlsCallbackRepair.Repair(run.File, run.Header.OriginalEntryPoint, run.Header.XorKey);
+            run.StubStartRva = run.File.AddressOfEntryPoint;
+            return true;
+        }
 
-                        return true;
-                    }
-                }
-            }
+        private bool TryHeaderBeforeTlsCallback(Stub3xRun run, uint headerSize)
+        {
+            if (run.File.TlsCallbacks.Count == 0)
+                return false;
 
-            // Attempt 3: some files have an entry point outside `.bind`, so scan the section. The
-            // stub start has to come from where the header was found; the entry point says nothing
-            // about it here.
+            var callbackRva = run.File.RvaFromVa(run.File.TlsCallbacks[0]);
+            if (!this.TryDecodeHeaderBefore(run, callbackRva, headerSize))
+                return false;
+
+            run.StubStartRva = callbackRva;
+
+            if (run.Header.RepairsTlsCallback)
+                run.TlsEntryPointOverride = TlsCallbackRepair.Repair(run.File, run.Header.OriginalEntryPoint, run.Header.XorKey);
+
+            return true;
+        }
+
+        private bool TryHeaderInBind(Stub3xRun run, uint headerSize)
+        {
             var bind = run.Bind.Data;
             var data = new byte[headerSize];
             for (var scan = 0; scan + headerSize <= bind.Length; scan += 4)
@@ -131,15 +114,17 @@ namespace Steamless.Unpacker.Common
             return false;
         }
 
+        private bool TryDecodeHeaderBefore(Stub3xRun run, ulong stubRva, uint headerSize)
+        {
+            var offset = run.File.FileOffsetFromRva(stubRva);
+            return offset >= headerSize &&
+                   run.File.TryRead(offset - headerSize, headerSize, out var window) &&
+                   this.TryDecodeHeader(run, window.ToArray());
+        }
+
         protected override bool Unpack(Stub3xRun run, SteamlessOptions options)
         {
-            // The header search records where the stub starts. The entry point only agrees with it
-            // when the stub sits in front of the entry, which is not true of every file.
-            var stubStart = run.StubStartRva;
-            if (stubStart == 0)
-                stubStart = run.TlsEntryPoint > 0 ? run.TlsEntryPoint : run.File.AddressOfEntryPoint;
-
-            var payloadRva = stubStart - run.Header.BindSectionOffset;
+            var payloadRva = run.StubStartRva - run.Header.BindSectionOffset;
 
             this.Step(run, "Decrypt the payload.");
             if (!Stub3xFlow.TryDecryptPayload(run.File, payloadRva, run.Header.PayloadSize, run.XorKey, PayloadSizing.Block,
@@ -156,14 +141,14 @@ namespace Steamless.Unpacker.Common
                 this.Log(" --> SteamDRMP.dll found.", LogMessageType.Debug);
 
                 var drmpOffset = run.File.FileOffsetFromRva(payloadRva + run.Header.DRMPDllOffset);
-                if (!Stub3xFlow.TryDecryptDrmp(run.File, drmpOffset, run.Header.DRMPDllSize, run.Header.EncryptionKeys,
+                if (!Stub3xFlow.TryDecryptDrmp(run.File, drmpOffset, run.Header.DRMPDllSize, run.Header.DrmpXteaKeys,
                                               options, this.LoggingService, out _))
                     return false;
             }
 
             this.Step(run, "Remove the .bind section and find the code section.");
             var encrypted = StubDrmFlags.EncryptsCodeSectionV21(run.Header.Flags);
-            if (!Stub3xFlow.TryPrepareCodeSection(run.File, run.Bind, options, encrypted, run.Header.CodeSectionVirtualAddress,
+            if (!Stub3xFlow.TryRemoveBindAndFindCodeSection(run.File, run.Bind, options, encrypted, run.Header.CodeSectionVirtualAddress,
                                                   this.LoggingService, out var codeSection))
                 return false;
 

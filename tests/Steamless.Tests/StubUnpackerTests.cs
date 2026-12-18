@@ -4,11 +4,6 @@
     using Steamless.API.PE;
     using Steamless.Unpacker.Common;
 
-    /// <summary>
-    /// The rules the plugin base owns for every variant: the prologue claim, the 32-bit default,
-    /// the magic a stub writes before its entry point, and the bounds-checked header read. A
-    /// stand-in plugin supplies only what a real one supplies, so no variant DLL is involved.
-    /// </summary>
     internal static class StubUnpackerTests
     {
         private const string Prologue = "DE AD BE EF";
@@ -19,7 +14,13 @@
 
             protected override string BindPrologue => Prologue;
 
-            protected override bool ReadHeader(UnpackRun run) => false;
+            public bool ReachedHeader { get; private set; }
+
+            protected override bool ReadHeader(UnpackRun run)
+            {
+                this.ReachedHeader = true;
+                return false;
+            }
 
             protected override bool Unpack(UnpackRun run, SteamlessOptions options) => false;
 
@@ -45,6 +46,31 @@
             });
 
             Assert.False(plugin.CanProcessFile(plain), "a .bind section without the prologue is not claimed");
+        }
+
+        public static void AWinLicenseWrapperStopsTheUnpack()
+        {
+            using var dir = new TestDirectory();
+
+            var wrapped = Load(dir, "wrapped.exe", false, new[]
+            {
+                (".text", 0x1000u, PeBuilder.Pattern(0x11, 0x200)),
+                (".bind", 0x2000u, Packed(PeBuilder.Pattern(0x11, 0x200))[1].Body),
+                (".winlice", 0x3000u, PeBuilder.Pattern(0x33, 0x200)),
+            });
+
+            Assert.Equal("WinLicense", WrappingProtector.Find(wrapped), "the .winlice section names WinLicense");
+
+            var plugin = new TestUnpacker();
+            Assert.False(plugin.ProcessFile(wrapped, new SteamlessOptions()), "a wrapped file is not unpacked");
+            Assert.False(plugin.ReachedHeader, "the unpack stopped before the stub header");
+
+            var plain = Load(dir, "plain.exe", false, Packed(PeBuilder.Pattern(0x11, 0x200)));
+            Assert.Equal<string?>(null, WrappingProtector.Find(plain), "a plain SteamStub file has no wrapper");
+
+            var unwrapped = new TestUnpacker();
+            unwrapped.ProcessFile(plain, new SteamlessOptions());
+            Assert.True(unwrapped.ReachedHeader, "an unwrapped file reaches the stub header");
         }
 
         public static void TheDefaultClaimRejects64BitFiles()
@@ -74,9 +100,8 @@
             using var dir = new TestDirectory();
             var plugin = new TestUnpacker();
 
-            // The builder puts the entry point at .text + 0x10, so the magic lands at + 0x0C.
             var text = PeBuilder.Pattern(0x11, 0x200);
-            PeBuilder.WriteUInt32(text, 0x0C, 0xC0DEC0DE);
+            PeBuilder.WriteUInt32(text, (int)PeBuilder.EntryPointOffsetInFirstSection - 4, 0xC0DEC0DE);
 
             var image = Load(dir, "magic.exe", false, Packed(text));
 

@@ -43,6 +43,8 @@ namespace Steamless.CLI
         private const int ExitNoMatch = 4;
         private const int ExitPluginFailed = 5;
 
+        private static string Version => typeof(Program).Assembly.GetName().Version?.ToString(3) ?? "?";
+
         private static void PrintHeader()
         {
             Console.WriteLine("  _________ __                        .__                        ");
@@ -51,13 +53,9 @@ namespace Steamless.CLI
             Console.WriteLine(" /        \\|  | \\  ___/ / __ \\|  Y Y  \\  |_\\  ___/ \\___ \\ \\___ \\ ");
             Console.WriteLine("/_______  /|__|  \\___  >____  /__|_|  /____/\\___  >____  >____  >");
             Console.WriteLine("        \\/           \\/     \\/      \\/          \\/     \\/     \\/ \n");
-            Console.WriteLine("Steamless - SteamStub DRM Remover");
-            Console.WriteLine("by atom0s\n");
-            Console.WriteLine("GitHub    : https://github.com/atom0s/Steamless");
-            Console.WriteLine("Homepage  : https://atom0s.com");
-            Console.WriteLine("Donations : https://paypal.me/atom0s");
-            Console.WriteLine("Donations : https://github.com/sponsors/atom0s");
-            Console.WriteLine("Donations : https://patreon.com/atom0s\n");
+            Console.WriteLine($"Steamless-KR {Program.Version}");
+            Console.WriteLine("https://github.com/K0oRui/Steamless-KR");
+            Console.WriteLine("Based on Steamless by atom0s: https://github.com/atom0s/Steamless\n");
         }
 
         private static void PrintHelp()
@@ -71,7 +69,7 @@ namespace Steamless.CLI
             Console.WriteLine("    --keepbind       - Keep the .bind section in the unpacked file.");
             Console.WriteLine("    --keepstub       - Keep the DOS stub in the unpacked file.");
             Console.WriteLine("    --dumppayload    - Write the stub payload to disk.");
-            Console.WriteLine("    --dumpdrmp       - Write SteamDRMP.dll to disk.");
+            Console.WriteLine("    --dumpdrmp       - Write <file>.SteamDRMP.dll to disk.");
             Console.WriteLine("    --realign        - Realign the unpacked file sections.");
             Console.WriteLine("    --recalcchecksum - Update the unpacked file checksum.\n");
             Console.WriteLine("Exit codes:");
@@ -79,10 +77,6 @@ namespace Steamless.CLI
             Console.WriteLine("    4 nothing claimed the file, 5 a plugin claimed it and failed.");
         }
 
-        /// <summary>
-        /// The console adapter: one line per entry the feed accepts. The console feed is unbounded,
-        /// so a trim never reaches here, and a clear has nothing to redraw.
-        /// </summary>
         private static void WriteLogChange(object sender, LogChange change)
         {
             if (change.Kind != LogChangeKind.Added)
@@ -143,7 +137,6 @@ namespace Steamless.CLI
                 }
                 else if (string.IsNullOrEmpty(unknownOption))
                 {
-                    // A typo must not silently fall back to the defaults.
                     unknownOption = arg;
                 }
             }
@@ -177,12 +170,8 @@ namespace Steamless.CLI
             if (detect)
                 return Program.RunDetection(session, file);
 
-            // The first entry is automatic: try each plugin in turn and stop at the first that
-            // claims the file.
-            var report = session.Run(new[] { file }, session.Selections[0], options, CancellationToken.None);
+            var report = session.Run(new[] { file }, session.Automatic, options, CancellationToken.None);
 
-            // A folder expands to many files; the session reports each one, and the host adds the
-            // total.
             if (report.Outcomes.Count > 1)
                 feed.Add($"Finished: {report.Summary}.", report.Failed > 0 ? LogMessageType.Warning : LogMessageType.Information);
 
@@ -192,13 +181,6 @@ namespace Steamless.CLI
             return report.Unpacked > 0 ? ExitOk : ExitNoMatch;
         }
 
-        /// <summary>
-        /// Reports what the unpackers see, for tooling that needs detection without unpacking: the
-        /// PE flavour, whether the file has a `.bind` section, and the plugins that claim it. The
-        /// keys are stable, and the test corpus sorts files by them. A folder is walked with the
-        /// same rules a run uses, and each file gets a `File:` line so the blocks can be told apart;
-        /// a single file keeps the three lines the corpus scripts parse.
-        /// </summary>
         private static int RunDetection(UnpackSession session, string file)
         {
             var files = session.FindInputs(new[] { file });
@@ -209,24 +191,28 @@ namespace Steamless.CLI
                 return ExitNoMatch;
             }
 
+            if (files.Count == 1)
+            {
+                Program.PrintDetection(session.Detect(files[0]));
+                return ExitOk;
+            }
+
             for (var x = 0; x < files.Count; x++)
             {
-                if (files.Count > 1)
-                {
-                    if (x > 0)
-                        Console.WriteLine();
+                if (x > 0)
+                    Console.WriteLine();
 
-                    Console.WriteLine($"File: {files[x]}");
-                }
-
-                var result = session.Detect(files[x]);
-
-                Console.WriteLine($"PE: {(result.HasImage ? result.Is64Bit ? "PE32+" : "PE32" : "invalid")}");
-                Console.WriteLine($"Bind: {(result.HasBindSection ? (result.IsBindSectionEmpty ? "yes (empty, packed)" : "yes") : "no")}");
-                Console.WriteLine($"Plugin: {(result.ClaimingPlugins.Count == 0 ? "none" : string.Join("; ", result.ClaimingPlugins))}");
+                Console.WriteLine($"File: {files[x]}");
+                Program.PrintDetection(session.Detect(files[x]));
             }
 
             return ExitOk;
+        }
+
+        private static void PrintDetection(DetectionResult result)
+        {
+            foreach (var line in DetectionReport.Lines(result))
+                Console.WriteLine(line);
         }
     }
 }

@@ -35,12 +35,6 @@ namespace Steamless.Unpacker.Variant3x
     using System.Collections.Generic;
     using System.Runtime.InteropServices;
 
-    /// <summary>
-    /// The SteamStub 3.x unpacker. A 3.0 and a 3.1 stub differ in their header signature, their
-    /// declared header size and the width of four fields; everything after the header has the same
-    /// layout. The declared size picks the layout, and the shared 3.x steps read one normalised
-    /// header either way.
-    /// </summary>
     [SteamlessApiVersion(2, 0)]
     public class Main : Stub3xUnpacker
     {
@@ -66,13 +60,8 @@ namespace Steamless.Unpacker.Variant3x
 
         public override string Description => "Unpacks SteamStub variants 3.0 and 3.1, 32-bit and 64-bit.";
 
-        /// <summary>The picker lists both layouts, and a pick pins the run to that layout.</summary>
         public override IReadOnlyList<string> Variants => VariantNames;
 
-        /// <summary>
-        /// Detection reports the layout this file uses, not the module's name, so the corpus sorter
-        /// and the report still tell 3.0 from 3.1 even though one plugin claims both.
-        /// </summary>
         public override string DetectVariant(PeImage file)
         {
             var bind = BindSection.Open(file);
@@ -111,11 +100,7 @@ namespace Steamless.Unpacker.Variant3x
 
         private static bool TryDecodeVar30(Stub3xRun run, byte[] data)
         {
-            // A 3.0 header can be 0xB0 or 0xD0 bytes while the struct is sized for 0xD0. Decode
-            // the declared bytes into a full-size buffer so the tail reads as zero.
-            var buffer = new byte[Marshal.SizeOf<SteamStubVar30Header>()];
-            Array.Copy(data, buffer, data.Length);
-
+            var buffer = PadToStructSize<SteamStubVar30Header>(data);
             run.XorKey = StubCrypto.Xor(ref buffer, (uint)data.Length);
             var header = PeHelpers.GetStructure<SteamStubVar30Header>(buffer);
 
@@ -124,6 +109,17 @@ namespace Steamless.Unpacker.Variant3x
 
             run.Header = header.ToStub3xHeader();
             return true;
+        }
+
+        /// <summary>
+        /// Copies a declared-size header into a buffer as wide as the struct, so the 0xB0 and 0xD0
+        /// layouts both marshal into the one 3.0 struct.
+        /// </summary>
+        private static byte[] PadToStructSize<T>(byte[] data) where T : struct
+        {
+            var buffer = new byte[Math.Max(Marshal.SizeOf<T>(), data.Length)];
+            Array.Copy(data, buffer, data.Length);
+            return buffer;
         }
 
         private static bool TryDecodeVar31(Stub3xRun run, byte[] data)

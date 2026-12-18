@@ -32,12 +32,6 @@ namespace Steamless.Unpacker.Common
     using API.PE;
     using System;
 
-    /// <summary>
-    /// The shared flow every SteamStub unpacker follows. A plugin supplies what is its own: whether
-    /// a file is its variant, how to read its header, and the steps between the header and the
-    /// write. The ordering, the `.bind` step, the packed-with line, the prologue claim, the header
-    /// magic, the bounds-checked read, the write and the checksum are not a plugin's business.
-    /// </summary>
     /// <typeparam name="TRun">
     /// The run state this variant carries. A plugin adds its header and intermediate data there.
     /// </typeparam>
@@ -98,31 +92,32 @@ namespace Steamless.Unpacker.Common
 
             this.Log($"File is packed with {this.VariantName}.", LogMessageType.Information);
 
+            var protector = WrappingProtector.Find(run.File);
+            if (protector != null)
+            {
+                this.Log($"This file is also protected with {protector}, which Steamless-KR can't unpack. {protector} removes the file's import names and only restores them while the game runs.", LogMessageType.Error);
+                return false;
+            }
+
             if (!this.ReadHeader(run))
                 return false;
 
             if (!this.Unpack(run, options))
                 return false;
 
-            this.Step(run, "Write the unpacked file.");
-            if (options.RecalculateFileChecksum)
-                this.Step(run, "Update the file checksum.");
+            this.Step(run, options.RecalculateFileChecksum
+                ? "Write the unpacked file and update its checksum."
+                : "Write the unpacked file.");
 
-            // The save writes the file and, when asked, folds the checksum in before the temp file
-            // replaces the original, so both steps above are one call.
             if (!UnpackedOutput.Write(run.File, run.Bind, this.GetEntryPoint(run), options, this.LoggingService))
                 return false;
 
             return true;
         }
 
-        /// <summary>
-        /// Logs the next numbered step. The counter lives on the run, so the template can add the
-        /// write and checksum steps after a variant's own without the variant knowing the total.
-        /// </summary>
         protected void Step(UnpackRun run, string message)
         {
-            this.Log($"Step {++run.Step} - {message}", LogMessageType.Information);
+            this.Log($"Step {++run.LoggedSteps} - {message}", LogMessageType.Information);
         }
 
         /// <summary>

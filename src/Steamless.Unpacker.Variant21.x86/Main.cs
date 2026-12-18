@@ -33,11 +33,12 @@ namespace Steamless.Unpacker.Variant21.x86
     using Classes;
     using Common;
     using System;
-    using System.Collections.Generic;
 
     [SteamlessApiVersion(2, 0)]
     public class Main : StubUnpacker<V21Run>
     {
+        private const int D0HeaderDwords = 0xD0;
+
         private const string StubPrologue = "53 51 52 56 57 55 8B EC 81 EC 00 10 00 00 C7";
 
         private const uint HeaderMagic = 0xC0DEC0DE;
@@ -54,7 +55,6 @@ namespace Steamless.Unpacker.Variant21.x86
         {
             this.Step(run, "Disassemble and decode the SteamStub header.");
 
-            // The stub header magic marks the start of the DRM header before the entry point.
             if (!HasHeaderMagic(run.File, HeaderMagic))
                 return false;
 
@@ -66,8 +66,7 @@ namespace Steamless.Unpacker.Variant21.x86
 
             run.XorKey = StubCrypto.Xor(ref headerData, (uint)headerData.Length, headerXorKey);
 
-            // The 0xD0 variant of this header omits the LoadLibraryW pointer, so it is 4 bytes shorter.
-            if ((headerSize / 4) == 0xD0)
+            if (headerSize / 4 == D0HeaderDwords)
                 run.Header = PeHelpers.GetStructure<SteamStub32Var21Header_D0Variant>(headerData);
             else
                 run.Header = PeHelpers.GetStructure<SteamStub32Var21Header>(headerData);
@@ -86,32 +85,28 @@ namespace Steamless.Unpacker.Variant21.x86
             run.Payload = payload;
 
             this.Step(run, "Decrypt and dump SteamDRMP.dll.");
-            if (!Stub21Flow.TryDecryptDrmp(run.File, run.Payload, run.Header.SteamDRMPDllVirtualAddress, run.Header.SteamDRMPDllSize,
-                                           run.Header.XTeaKeys, options, this.LoggingService, out var drmp))
+            if (!Stub21Flow.TryDecryptDrmp(run.File, run.Payload, run.Header.DrmpVaPayloadOffset, run.Header.DrmpSizePayloadOffset,
+                                           run.Header.XTeaKeysPayloadOffset, options, this.LoggingService, out var drmp))
                 return false;
 
             run.SteamDrmp = drmp;
 
             this.Step(run, "Pull the offsets this stub needs out of SteamDRMP.dll.");
-            if (!Stub21Offsets.TryRead(run.Payload, run.SteamDrmp, this.LoggingService, out var offsets))
+            if (!Stub21Offsets.TryRead(run.Payload, run.SteamDrmp, this.LoggingService, out var layout))
                 return false;
 
-            run.SteamDrmpOffsets = offsets;
+            run.Layout = layout;
 
             this.Step(run, "Decrypt the main code section.");
-            return Stub21Flow.TryPrepareCodeSection(run.File, run.Payload, run.SteamDrmpOffsets, run.Bind, options, this.LoggingService);
+            return Stub21Flow.TryRemoveBindAndDecryptCodeSection(run.File, run.Payload, run.Layout, run.Bind, options, this.LoggingService);
         }
 
         protected override uint GetEntryPoint(V21Run run)
         {
-            return (uint)run.File.RvaFromVa(BitConverter.ToUInt32(run.Payload, run.SteamDrmpOffsets[2]));
+            return (uint)run.File.RvaFromVa(BitConverter.ToUInt32(run.Payload, run.Layout.OriginalEntryPoint));
         }
     }
 
-    /// <summary>
-    /// Run state for a 2.1 unpack. Everything after the header lives in the payload, so the payload,
-    /// the decrypted SteamDRMP.dll and the offsets found in it travel together.
-    /// </summary>
     public sealed class V21Run : UnpackRun
     {
         public ISteamStub32Var21Header Header { get; set; }
@@ -120,6 +115,6 @@ namespace Steamless.Unpacker.Variant21.x86
 
         public byte[] SteamDrmp { get; set; }
 
-        public List<int> SteamDrmpOffsets { get; set; }
+        public Stub21PayloadLayout Layout { get; set; }
     }
 }

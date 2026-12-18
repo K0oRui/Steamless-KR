@@ -3,10 +3,6 @@
     using System;
     using System.Collections.Generic;
 
-    /// <summary>
-    /// Runs every check and returns a non-zero exit code when one fails, so CI needs no test runner
-    /// and the project needs no package reference.
-    /// </summary>
     internal static class Program
     {
         private static int Main()
@@ -23,17 +19,23 @@
                 ("PE writer computes and clears the checksum", PeImageTests.SaveComputesAndClearsTheChecksum),
                 ("PE writer checksums a file larger than one read", PeImageTests.SaveChecksumsAFileLargerThanOneRead),
                 ("PE writer drops a removed section", PeImageTests.SaveDropsARemovedSection),
+                ("Detection report keys stay stable", DetectionReportTests.TheKeysStayStable),
+                ("Image size covers a last section with no virtual size", PeImageTests.ImageSizeCoversALastSectionWithNoVirtualSize),
+                ("A .bind with sections after it is kept", PeImageTests.BindIsKeptWhenSectionsFollowIt),
                 ("PE writer pads a realigned section that ends the file", PeImageTests.SaveHandlesARealignedSectionAtTheEndOfTheFile),
                 ("PE section edits need an explicit replace", PeImageTests.AChangedBodyReachesTheFileOnlyAfterReplace),
+                ("A read after a replace returns the replacement", PeImageTests.AReadAfterReplaceReturnsTheReplacement),
                 ("PE writer rejects a foreign or oversized body", PeImageTests.ReplaceSectionRejectsAForeignOrOversizedBody),
                 ("Pattern scan handles wildcards", PeHelpersTests.FindPatternHandlesWildcards),
                 ("The default claim looks for the bind prologue", StubUnpackerTests.TheDefaultClaimLooksForThePrologue),
                 ("The default claim rejects 64-bit files", StubUnpackerTests.TheDefaultClaimRejects64BitFiles),
+                ("A WinLicense wrapper stops the unpack", StubUnpackerTests.AWinLicenseWrapperStopsTheUnpack),
                 ("A header window outside the file is rejected", StubUnpackerTests.AHeaderWindowOutsideTheFileIsRejected),
                 ("The header magic sits before the entry point", StubUnpackerTests.TheHeaderMagicSitsBeforeTheEntryPoint),
                 ("A 2.0 header sets the code-section bit when encrypted", StubDrmFlagsTests.A20HeaderSetsTheBitWhenEncrypted),
                 ("A 2.1 header clears the code-section bit when encrypted", StubDrmFlagsTests.A21HeaderClearsTheBitWhenEncrypted),
                 ("Range check rejects bad ranges", PeHelpersTests.IsValidRangeRejectsNegativeAndOverflowingRanges),
+                ("The 2.1 disassembly reader takes the key from the lea and the IV from the add", Stub21OffsetsTests.TheDisassemblyReaderTakesTheKeyFromTheLeaAndTheIvFromTheAdd),
                 ("Rolling XOR decrypts with a given key", StubCryptoTests.XorDecryptsWithAGivenKey),
                 ("Rolling XOR uses the first word as its key", StubCryptoTests.XorUsesTheFirstWordWhenNoKeyIsGiven),
                 ("Code section AES restores the stolen block", AesHelperTests.DecryptRestoresTheStolenBlockAndChunkedInput),
@@ -84,7 +86,7 @@
                 ("A run returns its report", UnpackRunnerTests.ARunReturnsItsReport),
                 ("A multi-file run ends with one total", UnpackRunnerTests.AMultiFileRunEndsWithOneTotal),
                 ("A cancelled run is logged and released", UnpackRunnerTests.ACancelledRunIsLogged),
-                ("A run that throws is contained", UnpackRunnerTests.ARunThatThrowsIsContained),
+                ("A run on a disposed session is contained", UnpackRunnerTests.ARunOnADisposedSessionIsContained),
                 ("A second run is refused while one is in flight", UnpackRunnerTests.ASecondRunIsRefusedWhileOneIsInFlight),
                 ("Log feed hides debug lines until verbose", LogFeedTests.DebugLinesAreHiddenUntilVerbose),
                 ("Log line names its source", LogFeedTests.ALineNamesItsSource),

@@ -32,10 +32,6 @@ namespace Steamless.Unpacker.Common
     using API.PE;
     using API.Services;
 
-    /// <summary>
-    /// The `.bind` section every SteamStub file carries. Its body holds the stub code and header,
-    /// and its bounds decide which header pointers to rewrite when the section goes away.
-    /// </summary>
     public sealed class BindSection
     {
         private BindSection(PeImage file, PeSection section)
@@ -67,7 +63,8 @@ namespace Steamless.Unpacker.Common
         }
 
         /// <summary>
-        /// Removes the section unless the user asked to keep it. Returns false only when a present
+        /// Removes the section unless the user asked to keep it or other sections follow it, since
+        /// Windows rejects an image with a hole between sections. Returns false only when a present
         /// section cannot be removed, which the caller reports as a failed unpack.
         /// </summary>
         public bool Remove(PeImage file, SteamlessOptions options, LoggingService logService)
@@ -78,8 +75,14 @@ namespace Steamless.Unpacker.Common
                 return true;
             }
 
-            if (!this.Section.IsValid)
+            if (!this.Section.HasRawData)
                 return false;
+
+            if (!file.IsLastSection(this.Section))
+            {
+                logService.OnAddLogMessage(null, new LogMessageEventArgs(" --> .bind section kept: sections follow it, so removing it would leave a gap in the image.", LogMessageType.Debug));
+                return true;
+            }
 
             file.RemoveSection(this.Section);
             this.Removed = true;

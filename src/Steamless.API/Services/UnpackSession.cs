@@ -35,17 +35,11 @@ namespace Steamless.API.Services
     using System.IO;
     using System.Threading;
 
-    /// <summary>
-    /// A run of the unpackers. The session owns the plugin set for the life of a host, picks the
-    /// plugin for a file, expands folders into files, and reports what happened. The CLI adapts it
-    /// to arguments and an exit code; the GUI to a button and a log panel.
-    /// </summary>
     public sealed class UnpackSession : IDisposable
     {
-        /// <summary>
-        /// Paths differ by case only on Windows, so the duplicate check and the sort follow the OS.
-        /// On Linux, GAME.EXE and game.exe are two files and both get unpacked.
-        /// </summary>
+        /// <summary>What an unpacker appends to the input path to name its output.</summary>
+        public const string OutputSuffix = ".unpacked.exe";
+
         private static readonly StringComparer PathComparer = OperatingSystem.IsWindows()
             ? StringComparer.OrdinalIgnoreCase
             : StringComparer.Ordinal;
@@ -73,6 +67,9 @@ namespace Steamless.API.Services
 
         /// <summary>The entries a host shows in its picker. Automatic is always first.</summary>
         public IReadOnlyList<PluginSelection> Selections { get; }
+
+        /// <summary>The entry that runs the first plugin to claim each file.</summary>
+        public PluginSelection Automatic => this.Selections[0];
 
         public int PluginCount => this.m_Plugins.Count;
 
@@ -170,18 +167,9 @@ namespace Steamless.API.Services
             {
                 foreach (var plugin in this.m_Plugins)
                 {
-                    if (UnpackSession.TryClaim(plugin, image, out _) != ClaimOutcome.Claimed)
-                        continue;
-
-                    try
-                    {
-                        claimants.Add(plugin.DetectVariant(image));
-                    }
-                    catch (Exception)
-                    {
-                        // A plugin that cannot name its variant is left out, the same way a plugin
-                        // that cannot decide does not claim.
-                    }
+                    if (UnpackSession.TryClaim(plugin, image, out _) == ClaimOutcome.Claimed &&
+                        UnpackSession.TryDetectVariant(plugin, image, out var variant))
+                        claimants.Add(variant);
                 }
             }
 
@@ -214,8 +202,6 @@ namespace Steamless.API.Services
             {
                 var variants = plugin.Variants;
 
-                // A plugin with one layout keeps its name and is not pinned, so an explicit pick
-                // does not have to name a variant.
                 if (variants == null || variants.Count < 2)
                 {
                     selections.Add(PluginSelection.For(plugin));
@@ -250,7 +236,6 @@ namespace Steamless.API.Services
                 }
                 catch (Exception)
                 {
-                    // Ignore inputs that disappear or cannot be read.
                 }
             }
 
@@ -282,8 +267,7 @@ namespace Steamless.API.Services
                     if (!file.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
                         continue;
 
-                    // Skip the output of an earlier run; it is not an input.
-                    if (file.EndsWith(".unpacked.exe", StringComparison.OrdinalIgnoreCase))
+                    if (file.EndsWith(UnpackSession.OutputSuffix, StringComparison.OrdinalIgnoreCase))
                         continue;
 
                     files.Add(file);
@@ -293,7 +277,6 @@ namespace Steamless.API.Services
                 {
                     token.ThrowIfCancellationRequested();
 
-                    // Skip junctions and symlinks so a folder tree cannot loop back on itself.
                     if ((subDirectory.Attributes & FileAttributes.ReparsePoint) != 0)
                         continue;
 
@@ -302,18 +285,12 @@ namespace Steamless.API.Services
             }
             catch (UnauthorizedAccessException)
             {
-                // Skip folders the current user cannot read.
             }
             catch (IOException)
             {
-                // Skip folders that disappear or are otherwise inaccessible.
             }
         }
 
-        /// <summary>
-        /// Reads the file once, then hands the parsed image to the plugins. A file that cannot be
-        /// parsed is reported with the parser's reason and counts as unclaimed.
-        /// </summary>
         private UnpackStatus Unpack(string path, PluginSelection selection, SteamlessOptions options, CancellationToken token)
         {
             var loaded = PeImage.Load(path);
@@ -330,74 +307,80 @@ namespace Steamless.API.Services
                 : this.UnpackWith(image, selection, options, token);
         }
 
-        /// <summary>
-        /// Tries every plugin in picker order and stops at the first one that claims the file and
-        /// unpacks it. A plugin that claims and fails is reported, then the next one gets a turn.
-        /// </summary>
         private UnpackStatus UnpackAutomatic(PeImage image, SteamlessOptions options, CancellationToken token)
         {
-            var claimed = false;
+            var engaged = false;
+            var touched = false;
 
             foreach (var plugin in this.m_Plugins)
             {
                 token.ThrowIfCancellationRequested();
+
+                if (touched)
+                {
+                    var reloaded = PeImage.Load(image.FilePath);
+                    if (!reloaded.Success)
+                    {
+                        this.Log($"{image.FilePath}: {reloaded.Message}; no other plugin can try it.", LogMessageType.Warning);
+                        break;
+                    }
+
+                    image = reloaded.Image!;
+                    touched = false;
+                }
 
                 var claim = UnpackSession.TryClaim(plugin, image, out var error);
 
                 if (claim == ClaimOutcome.Rejected)
                     continue;
 
+                engaged = true;
+                touched = true;
+
                 if (claim == ClaimOutcome.Errored)
                 {
-                    // A plugin that threw while deciding engaged the file: the next plugin still
-                    // gets a turn, but the file is reported as failed rather than unmatched.
-                    claimed = true;
-                    this.Log($"{image.FilePath}: {error!.Message}", LogMessageType.Error);
-                    image = UnpackSession.Reload(image);
+                    this.Log($"{image.FilePath}: {plugin.Name}: {error!.Message}", LogMessageType.Warning);
                     continue;
                 }
-
-                claimed = true;
 
                 try
                 {
                     if (plugin.ProcessFile(image, options))
                         return this.ReportUnpacked(image.FilePath);
 
-                    this.ReportFailed(image.FilePath);
+                    this.Log($"{image.FilePath}: {plugin.Name} could not unpack it.", LogMessageType.Warning);
                 }
                 catch (Exception ex)
                 {
-                    this.Log($"{image.FilePath}: {ex.Message}", LogMessageType.Error);
+                    this.Log($"{image.FilePath}: {plugin.Name}: {ex.Message}", LogMessageType.Warning);
                 }
-
-                // A plugin that claimed the file can change the image before it gives up, so the
-                // next plugin gets the file as it is on disk. A plugin that did not claim never
-                // touched the image.
-                image = UnpackSession.Reload(image);
             }
 
-            if (!claimed)
-                this.ExplainNoClaim(image);
+            if (engaged)
+                return this.ReportFailed(image.FilePath);
 
-            return claimed ? UnpackStatus.Failed : UnpackStatus.Skipped;
+            this.ExplainNoClaim(image);
+            return UnpackStatus.Skipped;
         }
 
         /// <summary>
-        /// Re-reads the file after a failed attempt. A file that is gone or unreadable keeps the
-        /// image the run already has, which the next plugin will not claim.
+        /// The plugin's variant label for a file it claimed. A plugin that throws here is left out
+        /// of detection, since a pinned run of that variant would fail on the same file.
         /// </summary>
-        private static PeImage Reload(PeImage image)
+        private static bool TryDetectVariant(SteamlessPlugin plugin, PeImage image, out string variant)
         {
-            var loaded = PeImage.Load(image.FilePath);
-            return loaded.Success ? loaded.Image! : image;
+            try
+            {
+                variant = plugin.DetectVariant(image);
+                return true;
+            }
+            catch (Exception)
+            {
+                variant = string.Empty;
+                return false;
+            }
         }
 
-        /// <summary>
-        /// Asks one plugin whether it claims the image and contains anything it throws. What an
-        /// errored attempt means is the caller's call: detection lists claims, while a run treats
-        /// the error as engaged and keeps going.
-        /// </summary>
         private static ClaimOutcome TryClaim(SteamlessPlugin plugin, PeImage image, out Exception? error)
         {
             error = null;
@@ -476,10 +459,6 @@ namespace Steamless.API.Services
             return UnpackStatus.Failed;
         }
 
-        /// <summary>
-        /// Says why nothing claimed a valid image. A file that could not be parsed never gets
-        /// here; its reason was logged where it failed.
-        /// </summary>
         private void ExplainNoClaim(PeImage image)
         {
             this.Log($"No matching plugin for: {image.FilePath}", LogMessageType.Warning);
@@ -507,7 +486,6 @@ namespace Steamless.API.Services
                 throw new ObjectDisposedException(nameof(UnpackSession));
         }
 
-        /// <summary>What one plugin said about the image it was shown.</summary>
         private enum ClaimOutcome
         {
             Rejected,
