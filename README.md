@@ -51,13 +51,14 @@ Start `Steamless.exe`. Drag a file or folder onto the window, or browse to one, 
 
 The options panel exposes the same settings the command line takes, with a tooltip on each one:
 
-- Verbose Output shows debug messages. Turn it on when a file will not unpack.
 - Keep Bind Section keeps `.bind`, which holds SteamStub's DRM code. Only useful for studying the stub.
 - Dump Payload To Disk writes the stub payload as a `.payload` file.
-- Dump SteamDRMP.dll To Disk writes the embedded DLL next to the target.
+- Dump SteamDRMP.dll To Disk writes the embedded DLL next to the target as `<target>.SteamDRMP.dll`.
 - Don't Realign Sections leaves section values alone to keep the file small. Clearing it rounds sections up to alignment boundaries, which some loaders need.
 - Zero DOS Stub Data overwrites the DOS stub area with zeros. SteamStub hides code there, so leave this on, or clear it to keep the stub.
 - Recalculate File Checksum updates the PE checksum after unpacking. Drivers need a valid checksum, most files do not.
+
+Verbose, in the log header, shows debug messages. Turn it on when a file will not unpack.
 
 Starting the app twice raises the existing window instead of opening a second copy.
 
@@ -86,7 +87,7 @@ Steamless.CLI.exe --dumppayload --dumpdrmp "C:\Games\MyGame"
 | `--keepbind` | Keep the `.bind` section in the unpacked file. |
 | `--keepstub` | Keep the DOS stub in the unpacked file. |
 | `--dumppayload` | Write the stub payload to disk. Only 2.1 and 3.x stubs carry one. |
-| `--dumpdrmp` | Write `SteamDRMP.dll` to disk. |
+| `--dumpdrmp` | Write `<target>.SteamDRMP.dll` to disk. |
 | `--realign` | Realign the unpacked file's sections. |
 | `--recalcchecksum` | Update the unpacked file's checksum. |
 
@@ -101,6 +102,7 @@ Steamless-KR is not a general purpose Steam bypass tool. It:
 - Does not remove the Steamworks API integration (`steam_api.dll` / `steam_api64.dll`).
 - Does not include or distribute a Steamworks API emulator.
 - Does not handle Valve's CEG (Custom Executable Generation) DRM used on some older games.
+- Does not unpack a file that WinLicense or Themida protects on top of SteamStub. Steamless-KR names the protector in the log and writes no output.
 - Does not promote or encourage piracy.
 - Does not help bypass anti-cheat or other game protections.
 
