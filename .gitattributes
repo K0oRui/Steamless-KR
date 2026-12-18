@@ -3,7 +3,6 @@
 # formatter run would disagree with CI.
 * text=auto eol=lf
 
-# Source code
 *.cs text diff=csharp
 *.xaml text
 *.csproj text
@@ -18,13 +17,11 @@
 *.ps1 text
 *.sh text
 
-# Binary files
 *.exe binary
 *.dll binary
 *.pdb binary
 *.png binary
 *.ico binary
 
-# Git
 .gitattributes text
 .gitignore text

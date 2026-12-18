@@ -30,9 +30,6 @@ namespace Steamless.Host.Model
     using System;
     using System.IO;
 
-    /// <summary>
-    /// One path queued for a run, plus the pieces the input card shows.
-    /// </summary>
     public sealed class InputItem
     {
         public InputItem(string path, bool isFolder)
@@ -47,16 +44,12 @@ namespace Steamless.Host.Model
             this.Folder = InputItem.ParentOf(trimmed);
         }
 
-        /// <summary>The path as given, which is what a run is handed.</summary>
         public string Path { get; }
 
-        /// <summary>The last segment of the path, shown as the row title.</summary>
         public string Name { get; }
 
-        /// <summary>The directory the path sits in, shown muted next to the name.</summary>
         public string Folder { get; }
 
-        /// <summary>Whether the path is a directory.</summary>
         public bool IsFolder { get; }
 
         private static string ParentOf(string trimmed)

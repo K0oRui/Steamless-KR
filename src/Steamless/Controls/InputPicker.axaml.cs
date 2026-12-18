@@ -30,11 +30,6 @@ namespace Steamless.Controls
     using Avalonia.Interactivity;
     using System;
 
-    /// <summary>
-    /// The two-item picker used by the field's Browse and the card's Add. The owner is the
-    /// button that opened the flyout, so one control can close the right flyout before it
-    /// starts the OS dialog.
-    /// </summary>
     public partial class InputPicker : UserControl
     {
         public static readonly StyledProperty<Control?> OwnerProperty =

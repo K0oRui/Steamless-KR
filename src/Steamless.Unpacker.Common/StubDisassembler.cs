@@ -31,11 +31,6 @@ namespace Steamless.Unpacker.Common
     using Iced.Intel;
     using System;
 
-    /// <summary>
-    /// Locates a SteamStub header by walking the stub's prologue. Versions 2.0 and 2.1 build the
-    /// header pointer with different instruction shapes, so both walks live here instead of in
-    /// each plugin.
-    /// </summary>
     public static class StubDisassembler
     {
         private const int ScanLength = 4096;
@@ -152,7 +147,6 @@ namespace Steamless.Unpacker.Common
             return true;
         }
 
-        /// <summary>The decoder treats an 8-bit sign-extended immediate as a 32-bit value.</summary>
         internal static bool IsImmediate32(OpKind kind)
         {
             return kind == OpKind.Immediate32 || kind == OpKind.Immediate8to32;

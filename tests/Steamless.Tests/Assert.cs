@@ -2,10 +2,6 @@
 {
     using System;
 
-    /// <summary>
-    /// The few checks the tests need. A failure throws, and the runner reports the message, so the
-    /// project needs no test framework and no package reference.
-    /// </summary>
     internal static class Assert
     {
         public static void True(bool condition, string message)

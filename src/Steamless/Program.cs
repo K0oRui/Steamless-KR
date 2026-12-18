@@ -51,10 +51,6 @@ namespace Steamless
             return builder;
         }
 
-        /// <summary>
-        /// The Windows renderer and compositor choices. The app renders entirely on the CPU, so
-        /// no GPU device or GL context is created and the UI behaves the same on every machine.
-        /// </summary>
         private static Win32PlatformOptions Win32Options()
         {
             return new Win32PlatformOptions

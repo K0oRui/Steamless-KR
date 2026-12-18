@@ -31,10 +31,6 @@ namespace Steamless.Controls
     using Avalonia.Controls;
     using Avalonia.Controls.Templates;
 
-    /// <summary>
-    /// A group box with one more slot on the header line, opposite the title. The action gets its
-    /// own gap in the border, so a button can sit on the line without painting over it.
-    /// </summary>
     public class ActionGroupBox : GroupBox
     {
         public static readonly StyledProperty<object?> ActionProperty =
@@ -43,7 +39,6 @@ namespace Steamless.Controls
         public static readonly StyledProperty<IDataTemplate?> ActionTemplateProperty =
             AvaloniaProperty.Register<ActionGroupBox, IDataTemplate?>(nameof(ActionTemplate));
 
-        /// <summary>The control shown at the right end of the header line.</summary>
         public object? Action
         {
             get => this.GetValue(ActionProperty);

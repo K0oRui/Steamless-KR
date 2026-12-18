@@ -6,10 +6,6 @@
     using System;
     using System.Collections.Generic;
 
-    /// <summary>
-    /// The host-side list: it replays the feed's changes exactly, including the entries a trim
-    /// dropped, and it does the replay on the thread the host hands it.
-    /// </summary>
     internal static class LogLinesTests
     {
         public static void AListFollowsTheFeed()

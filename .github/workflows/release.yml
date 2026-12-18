@@ -39,9 +39,6 @@ permissions:
   contents: write
 
 jobs:
-  # ─────────────────────────────────────────────────────────────────────────────
-  # Bump version: validate, stamp csproj versions, commit, push
-  # ─────────────────────────────────────────────────────────────────────────────
   bump-version:
     name: Bump Version & Commit
     runs-on: ubuntu-latest
@@ -185,9 +182,6 @@ jobs:
         id: sha
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
-  # ─────────────────────────────────────────────────────────────────────────────
-  # Windows — GUI + CLI + all plugins, once per architecture
-  # ─────────────────────────────────────────────────────────────────────────────
   build-windows:
     name: Build (Windows ${{ matrix.arch }})
     needs: bump-version
@@ -242,12 +236,9 @@ jobs:
             cp dist/Steamless.API.dll dist/Plugins/
           fi
 
-          # Debug symbols are most of the archive; the Skia and HarfBuzz native
-          # PDBs alone are 100 MB.
           find dist -name '*.pdb' -delete
 
           echo "=== Plugin DLLs ==="
-          # The build stages every plugin into the CLI output; nothing to collect by hand.
           ls -la dist/Plugins/
 
       - name: Upload artifacts
@@ -257,9 +248,6 @@ jobs:
           path: dist/
           if-no-files-found: error
 
-  # ─────────────────────────────────────────────────────────────────────────────
-  # Linux — CLI + all plugins
-  # ─────────────────────────────────────────────────────────────────────────────
   build-linux:
     name: Build (Linux)
     needs: bump-version
@@ -303,7 +291,6 @@ jobs:
           find dist -name '*.pdb' -delete
 
           echo "=== Plugin DLLs ==="
-          # The build stages every plugin into the CLI output; nothing to collect by hand.
           ls -la dist/Plugins/
 
       - name: Upload artifacts
@@ -313,9 +300,6 @@ jobs:
           path: dist/
           if-no-files-found: error
 
-  # ─────────────────────────────────────────────────────────────────────────────
-  # Draft GitHub Release — collects all platform builds
-  # ─────────────────────────────────────────────────────────────────────────────
   release:
     name: Release
     needs: [bump-version, build-windows, build-linux]
@@ -348,7 +332,6 @@ jobs:
           for arch in x64 x86; do
             dir="artifacts/steamless-Windows-${arch}"
             [ -d "$dir" ] || continue
-            # 7z's deflate encoder beats Info-ZIP by a few hundred KB and still writes a plain zip.
             (cd "$dir" && 7z a -tzip -mx=9 "../../Steamless-${VERSION}-windows-${arch}.zip" .)
           done
           if [ -d "artifacts/steamless-Linux" ]; then
@@ -363,7 +346,6 @@ jobs:
           name: Steamless ${{ needs.bump-version.outputs.version }}
           prerelease: ${{ inputs.prerelease == 'prerelease' }}
           body_path: release-notes/release-notes.md
-          # Globs, so a run that built only one platform does not fail on the archive it did not make.
           files: |
             Steamless-*-windows-*.zip
             Steamless-*-linux.tar.gz
@@ -377,12 +359,6 @@ jobs:
             Steamless-*-linux.tar.gz
           if-no-files-found: error
 
-  # ─────────────────────────────────────────────────────────────────────────────
-  # Codeberg release — syncs the refs, then mirrors the release and its assets
-  #
-  # Requires: secrets.CODEBERG_TOKEN (write:repository on Codeberg)
-  #           vars.CODEBERG_USER / vars.CODEBERG_REPO (optional)
-  # ─────────────────────────────────────────────────────────────────────────────
   release-codeberg:
     name: Release (Codeberg)
     needs: [bump-version, release]
@@ -439,7 +415,6 @@ jobs:
           API="https://codeberg.org/api/v1/repos/${CODEBERG_USER}/${CODEBERG_REPO}"
           AUTH="Authorization: token ${CODEBERG_TOKEN}"
 
-          # A re-run replaces the release that the previous attempt created.
           EXISTING=$(curl --silent --show-error -H "$AUTH" "$API/releases/tags/${VERSION}" | jq -r '.id // empty')
           if [ -n "$EXISTING" ]; then
             echo "Deleting existing release ${EXISTING}"

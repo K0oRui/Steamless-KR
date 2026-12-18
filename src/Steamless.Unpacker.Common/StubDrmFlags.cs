@@ -27,19 +27,8 @@
 
 namespace Steamless.Unpacker.Common
 {
-    /// <summary>
-    /// The protection flags a SteamStub header records. Only the code-section bit changes what an
-    /// unpacker does, and the two header generations read it in opposite senses: a 2.0 header sets
-    /// it when the section is encrypted, while a 2.1 or 3.x header calls the same bit "no
-    /// encryption" and clears it when encrypted. Both readings live here, so a caller names its
-    /// generation.
-    ///
-    /// The rest of the word describes checks the stub performs: module verification, ownership,
-    /// debugger and error dialog. None of them change what has to be removed.
-    /// </summary>
     public static class StubDrmFlags
     {
-        /// <summary>The bit both generations use for the code section's encryption.</summary>
         private const uint CodeSection = 0x04;
 
         /// <summary>

@@ -33,11 +33,6 @@ namespace Steamless.Controls
     using Avalonia.Media;
     using System.Collections.Generic;
 
-    /// <summary>
-    /// One Lucide icon, drawn from the path data in <see cref="IconGeometry"/>. This replaces
-    /// Lucide.Avalonia's control, which materialises every icon on first use and costs about
-    /// 7 MB of managed strings for the dozen icons the app actually draws.
-    /// </summary>
     public class LucideIcon : Control
     {
         private const float RawIconSize = 24;
@@ -80,7 +75,6 @@ namespace Steamless.Controls
             set => this.SetValue(StrokeWidthProperty, value);
         }
 
-        /// <summary>How open line ends are finished. Flat ends keep a line from poking past its end point.</summary>
         public PenLineCap Cap
         {
             get => this.GetValue(CapProperty);
@@ -165,7 +159,6 @@ namespace Steamless.Controls
                 context.DrawGeometry(null, this.m_Stroke, this.m_Geometry);
         }
 
-        /// <summary>Parsed once per kind and shared by every instance, including log rows.</summary>
         private static Geometry GeometryFor(IconKind kind)
         {
             if (LucideIcon.GeometryCache.TryGetValue(kind, out var geometry))
@@ -177,7 +170,6 @@ namespace Steamless.Controls
         }
     }
 
-    /// <summary>The icons the app draws, and only those.</summary>
     public enum IconKind
     {
         Info,

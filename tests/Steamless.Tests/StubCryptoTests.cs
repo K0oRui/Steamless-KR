@@ -3,10 +3,6 @@
     using System;
     using Steamless.Unpacker.Common;
 
-    /// <summary>
-    /// The rolling XOR both the payload and the 2.0 code section are stored with. The key for each
-    /// word is the ciphertext word before it, so the tests build the ciphertext by hand.
-    /// </summary>
     internal static class StubCryptoTests
     {
         public static void XorDecryptsWithAGivenKey()
@@ -29,8 +25,6 @@
             const uint Second = 0x22222222;
             const uint Third = 0x33333333;
 
-            // The first word of such a buffer is the key itself and stays in place; each later word
-            // is the plaintext word XOR the ciphertext word before it.
             var second = Second ^ Key;
             var data = ToBytes(new[] { Key, second, Third ^ second });
 
@@ -41,7 +35,6 @@
             Assert.Equal(Third, BitConverter.ToUInt32(data, 8), "third word");
         }
 
-        /// <summary>The stub's own chaining, written the way the stub does it.</summary>
         private static uint[] Encrypt(uint[] plain, uint key)
         {
             var cipher = new uint[plain.Length];

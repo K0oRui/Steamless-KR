@@ -54,10 +54,6 @@ namespace Steamless.API.Model
         public UnpackStatus Status { get; }
     }
 
-    /// <summary>
-    /// What a run did, per file and in total. The CLI turns it into an exit code and the GUI into
-    /// a status line.
-    /// </summary>
     public sealed class UnpackReport
     {
         private readonly UnpackOutcome[] m_Outcomes;
@@ -69,7 +65,6 @@ namespace Steamless.API.Model
 
         public IReadOnlyList<UnpackOutcome> Outcomes => this.m_Outcomes;
 
-        /// <summary>The counts as one line, for a host that shows a run's total.</summary>
         public string Summary => $"{this.Unpacked} unpacked, {this.Failed} failed, {this.Skipped} skipped";
 
         public int Unpacked => this.Count(UnpackStatus.Unpacked);

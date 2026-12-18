@@ -29,10 +29,6 @@ namespace Steamless.Converters
     using Steamless.API.Events;
     using Steamless.Controls;
 
-    /// <summary>
-    /// How one log level is drawn. Colour, icon and tooltip bindings all read this table, so a new
-    /// level is one edit.
-    /// </summary>
     internal static class LogMessageTypePresentation
     {
         internal sealed class Entry
@@ -46,7 +42,6 @@ namespace Steamless.Converters
             public IconKind Icon { get; }
 
             public IBrush Brush { get; }
-
         }
 
         private static readonly Entry Information = new Entry(IconKind.Info, new SolidColorBrush(Color.Parse("#C6CBD4")));

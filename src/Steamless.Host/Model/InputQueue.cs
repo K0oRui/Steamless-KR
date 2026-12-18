@@ -34,9 +34,6 @@ namespace Steamless.Host.Model
     using System.ComponentModel;
     using System.IO;
 
-    /// <summary>
-    /// The paths queued for a run, in the order they were added.
-    /// </summary>
     public sealed class InputQueue
     {
         private static readonly StringComparer KeyComparer = OperatingSystem.IsWindows()

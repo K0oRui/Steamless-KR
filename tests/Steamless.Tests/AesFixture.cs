@@ -3,11 +3,6 @@
     using System;
     using System.Security.Cryptography;
 
-    /// <summary>
-    /// Encrypts a buffer the way a SteamStub stub does, so a check can ask a decryptor for the
-    /// plaintext back. The working IV is the stub IV run through one ECB block, then the plaintext
-    /// is encrypted in CBC with it.
-    /// </summary>
     internal static class AesFixture
     {
         public const int BlockSize = 16;
@@ -40,7 +35,6 @@
             return encryptor.TransformFinalBlock(plain, 0, plain.Length);
         }
 
-        /// <summary>A buffer of one repeated byte, for keys, IVs and plaintext.</summary>
         public static byte[] Block(byte value, int length)
         {
             var data = new byte[length];
