@@ -6,11 +6,6 @@
     using Steamless.API.Model;
     using Steamless.API.Services;
 
-    /// <summary>
-    /// The session's dispatch: which plugin claims a file, what a claim reports, how a plugin that
-    /// throws is contained, when a run stops, and who owns the plugins. The plugins are in memory,
-    /// so these checks need no folder and no compiled plugin DLL.
-    /// </summary>
     internal static class UnpackSessionPluginTests
     {
         public static void AutomaticModeRunsThePluginThatClaims()
@@ -20,7 +15,7 @@
             var plugin = new FakePlugin("Claimer");
 
             using var session = new UnpackSession(new SteamlessPlugin[] { plugin }, new LoggingService());
-            var report = session.Run(new[] { file }, session.Selections[0], new SteamlessOptions(), CancellationToken.None);
+            var report = session.Run(new[] { file }, session.Automatic, new SteamlessOptions(), CancellationToken.None);
 
             Assert.Equal(1, report.Outcomes.Count, "outcomes");
             Assert.Equal(UnpackStatus.Unpacked, report.Outcomes[0].Status, "status");
@@ -36,7 +31,7 @@
             var second = new FakePlugin("Second");
 
             using var session = new UnpackSession(new SteamlessPlugin[] { first, second }, new LoggingService());
-            var report = session.Run(new[] { file }, session.Selections[0], new SteamlessOptions(), CancellationToken.None);
+            var report = session.Run(new[] { file }, session.Automatic, new SteamlessOptions(), CancellationToken.None);
 
             Assert.Equal(0, first.ProcessCalls, "process calls on the non-claiming plugin");
             Assert.Equal(1, second.ProcessCalls, "process calls on the claiming plugin");
@@ -50,7 +45,7 @@
             var plugin = new FakePlugin("Broken") { Unpacks = false };
 
             using var session = new UnpackSession(new SteamlessPlugin[] { plugin }, new LoggingService());
-            var report = session.Run(new[] { file }, session.Selections[0], new SteamlessOptions(), CancellationToken.None);
+            var report = session.Run(new[] { file }, session.Automatic, new SteamlessOptions(), CancellationToken.None);
 
             Assert.Equal(UnpackStatus.Failed, report.Outcomes[0].Status, "status");
             Assert.Equal(1, report.Failed, "failed count");
@@ -63,7 +58,7 @@
             var plugin = new FakePlugin("Thrower") { ThrowsOnClaim = true };
 
             using var session = new UnpackSession(new SteamlessPlugin[] { plugin }, new LoggingService());
-            var report = session.Run(new[] { file }, session.Selections[0], new SteamlessOptions(), CancellationToken.None);
+            var report = session.Run(new[] { file }, session.Automatic, new SteamlessOptions(), CancellationToken.None);
 
             Assert.Equal(UnpackStatus.Failed, report.Outcomes[0].Status, "a throw counts as a claim that failed");
             Assert.Equal(0, plugin.ProcessCalls, "process calls after a failed claim");
@@ -80,7 +75,7 @@
             using var feed = new LogFeed(service, () => true);
             using var session = new UnpackSession(new SteamlessPlugin[] { thrower, claimer }, service);
 
-            var report = session.Run(new[] { file }, session.Selections[0], new SteamlessOptions(), CancellationToken.None);
+            var report = session.Run(new[] { file }, session.Automatic, new SteamlessOptions(), CancellationToken.None);
 
             Assert.Equal(UnpackStatus.Unpacked, report.Outcomes[0].Status, "status");
             Assert.Equal(0, thrower.ProcessCalls, "process calls on the thrower");
@@ -97,7 +92,7 @@
             var plugin = new FakePlugin("Thrower") { ThrowsOnProcess = true };
 
             using var session = new UnpackSession(new SteamlessPlugin[] { plugin }, new LoggingService());
-            var report = session.Run(new[] { file }, session.Selections[0], new SteamlessOptions(), CancellationToken.None);
+            var report = session.Run(new[] { file }, session.Automatic, new SteamlessOptions(), CancellationToken.None);
 
             Assert.Equal(UnpackStatus.Failed, report.Outcomes[0].Status, "status");
         }
@@ -107,9 +102,6 @@
             using var dir = new TestDirectory();
             var file = dir.Write("game.exe", PeBuilder.Build(false, null, PeBuilder.Sections));
 
-            // The first plugin claims the file, removes a section and then gives up, which is what
-            // the 2.1 and 3.x unpackers do before their last steps. The second plugin can only
-            // claim the file as it was on disk.
             var first = new FakePlugin("First")
             {
                 Unpacks = false,
@@ -119,7 +111,7 @@
             var second = new FakePlugin("Second") { ClaimWhen = image => image.HasSection(".data") };
 
             using var session = new UnpackSession(new SteamlessPlugin[] { first, second }, new LoggingService());
-            var report = session.Run(new[] { file }, session.Selections[0], new SteamlessOptions(), CancellationToken.None);
+            var report = session.Run(new[] { file }, session.Automatic, new SteamlessOptions(), CancellationToken.None);
 
             Assert.Equal(1, second.ClaimCalls, "claims on the second plugin");
             Assert.Equal(1, second.ProcessCalls, "process calls on the second plugin");
@@ -155,7 +147,7 @@
             using var session = new UnpackSession(new SteamlessPlugin[] { plugin }, new LoggingService());
 
             Assert.Equal(3, session.Selections.Count, "picker entries");
-            Assert.Equal("Automatic", session.Selections[0].Name, "first entry");
+            Assert.Equal("Automatic", session.Automatic.Name, "first entry");
             Assert.Equal("SteamStub 3.0", session.Selections[1].Name, "first variant");
             Assert.Equal("SteamStub 3.1", session.Selections[2].Name, "second variant");
             Assert.Equal(plugin, session.Selections[1].Plugin, "variant maps to its plugin");
@@ -206,7 +198,7 @@
             cts.Cancel();
 
             Assert.Throws<OperationCanceledException>(
-                () => session.Run(new[] { file }, session.Selections[0], new SteamlessOptions(), cts.Token),
+                () => session.Run(new[] { file }, session.Automatic, new SteamlessOptions(), cts.Token),
                 "a cancelled run");
 
             Assert.Equal(0, plugin.ClaimCalls, "claims after cancellation");
@@ -233,7 +225,7 @@
             session.Dispose();
 
             Assert.Throws<ObjectDisposedException>(
-                () => session.Run(new[] { file }, session.Selections[0], new SteamlessOptions(), CancellationToken.None),
+                () => session.Run(new[] { file }, session.Automatic, new SteamlessOptions(), CancellationToken.None),
                 "a run after dispose");
         }
 

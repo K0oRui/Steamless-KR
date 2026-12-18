@@ -30,11 +30,6 @@ namespace Steamless.Unpacker.Common
     using API.PE;
     using System;
 
-    /// <summary>
-    /// When a 3.x stub starts through a TLS callback instead of the entry point, the callback list
-    /// points into the section about to be removed. This rewrites that entry so the unpacked file
-    /// starts at the original entry point.
-    /// </summary>
     public static class TlsCallbackRepair
     {
         /// <summary>
@@ -47,14 +42,14 @@ namespace Steamless.Unpacker.Common
                 return 0;
 
             var callbackSection = file.FindSectionAtRva(file.RvaFromVa(file.TlsCallbacks[0]));
-            if (callbackSection == null || !callbackSection.IsValid ||
+            if (callbackSection == null || !callbackSection.HasRawData ||
                 !string.Equals(callbackSection.Name, ".bind", StringComparison.OrdinalIgnoreCase))
                 return 0;
 
             var callbackRva = file.RvaFromVa(file.TlsDirectory.AddressOfCallBacks);
             var callbackOffset = file.FileOffsetFromRva(callbackRva);
             var section = file.FindSectionAtRva(callbackRva);
-            if (section == null || !section.IsValid)
+            if (section == null || !section.HasRawData)
                 return 0;
 
             callbackOffset -= section.PointerToRawData;
@@ -75,10 +70,6 @@ namespace Steamless.Unpacker.Common
             return DecodeEntryPointOverride(file, xorKey);
         }
 
-        /// <summary>
-        /// The stub hides the real entry point behind an XOR key in its prologue; the key sits at a
-        /// different offset depending on instruction width.
-        /// </summary>
         private static uint DecodeEntryPointOverride(PeImage file, uint xorKey)
         {
             var entryOffset = file.FileOffsetFromRva(file.AddressOfEntryPoint);

@@ -30,20 +30,12 @@ namespace Steamless.Unpacker.Common
     using API.PE;
     using System;
 
-    /// <summary>
-    /// The 3.x stubs write their header length in the stub's prologue. The prologue shape
-    /// separates 3.0 from 3.1, so both plugins read it the same way and accept only the sizes they
-    /// know.
-    /// </summary>
     public static class StubHeaderSize
     {
         private const string PrologueX86 = "E8 00 00 00 00 50 53 51 52 56 57 55 8B 44 24 1C 2D 05 00 00 00 8B CC 83 E4 F0 51 51 51 50";
 
         private const string PrologueX64 = "E8 00 00 00 00 50 53 51 52 56 57 55 41 50";
 
-        /// <summary>
-        /// Offset from the probe match to the 32-bit header length, which counts dwords here.
-        /// </summary>
         private static readonly (string Pattern, int ReadAt)[] ProbesX86 =
         {
             ("55 8B EC 81 EC ?? ?? ?? ?? 53 ?? ?? ?? ?? ?? 68", 16),
@@ -79,13 +71,15 @@ namespace Steamless.Unpacker.Common
                 if (position + 4 > bindSection.Data.Length)
                     continue;
 
-                // The stub stores the displacement from the prologue to the header, which is
-                // negative in some builds, so the magnitude is the size.
-                var value = BitConverter.ToInt32(bindSection.Data, (int)position);
-                return value == int.MinValue ? 0 : (uint)Math.Abs(value);
+                return HeaderSizeFromDisplacement(BitConverter.ToInt32(bindSection.Data, (int)position));
             }
 
             return 0;
+        }
+
+        private static uint HeaderSizeFromDisplacement(int displacement)
+        {
+            return displacement == int.MinValue ? 0 : (uint)Math.Abs(displacement);
         }
     }
 }

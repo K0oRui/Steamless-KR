@@ -35,7 +35,7 @@ namespace Steamless.Unpacker.Variant10.x86
     using System;
 
     [SteamlessApiVersion(2, 0)]
-    public class Main : StubUnpacker<UnpackRun>
+    public class Main : StubUnpacker<V10Run>
     {
         private const string StubPrologue = "60 81 EC 00 10 00 00 BE ?? ?? ?? ?? B9 6A";
 
@@ -49,7 +49,7 @@ namespace Steamless.Unpacker.Variant10.x86
 
         protected override string BindPrologue => StubPrologue;
 
-        protected override bool ReadHeader(UnpackRun run)
+        protected override bool ReadHeader(V10Run run)
         {
             this.Step(run, "Read and validate the SteamStub header.");
 
@@ -67,13 +67,11 @@ namespace Steamless.Unpacker.Variant10.x86
             if (!TryReadHeaderWindow(run.File, headerAddress - (uint)run.File.ImageBase, headerSize, out var headerData))
                 return false;
 
-            // The v1.0 header is obfuscated by XOR-ing each byte with the square of its index.
             for (var x = 0; x < headerData.Length; x++)
                 headerData[x] ^= (byte)(x * x);
 
             var header = PeHelpers.GetStructure<SteamStub32Var10Header>(headerData);
 
-            // The unpacker function must resolve to the file's entry point.
             if (header.BindFunction - (uint)run.File.ImageBase != run.File.AddressOfEntryPoint)
                 return false;
 
@@ -86,12 +84,18 @@ namespace Steamless.Unpacker.Variant10.x86
             return true;
         }
 
-        protected override bool Unpack(UnpackRun run, SteamlessOptions options)
+        protected override bool Unpack(V10Run run, SteamlessOptions options)
         {
             this.Step(run, "Remove the .bind section.");
             return run.Bind.Remove(run.File, options, this.LoggingService);
         }
 
-        protected override uint GetEntryPoint(UnpackRun run) => run.EntryPoint;
+        protected override uint GetEntryPoint(V10Run run) => run.EntryPoint;
+    }
+
+    public sealed class V10Run : UnpackRun
+    {
+        public uint EntryPoint { get; set; }
     }
 }
+

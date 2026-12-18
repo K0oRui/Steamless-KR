@@ -4,10 +4,6 @@
     using Steamless.API.Model;
     using Steamless.API.Services;
 
-    /// <summary>
-    /// One run of a session: it hands back the report, it stops when cancelled, and it cannot be
-    /// started twice. The plugins are in memory, so a check owns the timing.
-    /// </summary>
     internal static class SessionRunTests
     {
         public static void ARunReturnsItsReport()
@@ -17,7 +13,7 @@
             var plugin = new FakePlugin("Claimer");
 
             using var session = new UnpackSession(new SteamlessPlugin[] { plugin }, new LoggingService());
-            var run = new SessionRun(session, session.Selections[0], new[] { file }, new SteamlessOptions());
+            var run = new SessionRun(session, session.Automatic, new[] { file }, new SteamlessOptions());
 
             var report = run.StartAsync().GetAwaiter().GetResult();
 
@@ -34,10 +30,8 @@
             var plugin = new FakePlugin("Claimer");
 
             using var session = new UnpackSession(new SteamlessPlugin[] { plugin }, new LoggingService());
-            var run = new SessionRun(session, session.Selections[0], new[] { first, second }, new SteamlessOptions());
+            var run = new SessionRun(session, session.Automatic, new[] { first, second }, new SteamlessOptions());
 
-            // Cancelling while the plugin holds the first file leaves the run to stop before the
-            // second one, the same boundary a cancel button owns.
             plugin.OnProcess = run.Cancel;
 
             Assert.Throws<OperationCanceledException>(
@@ -54,7 +48,7 @@
             var plugin = new FakePlugin("Claimer");
 
             using var session = new UnpackSession(new SteamlessPlugin[] { plugin }, new LoggingService());
-            var run = new SessionRun(session, session.Selections[0], new[] { file }, new SteamlessOptions());
+            var run = new SessionRun(session, session.Automatic, new[] { file }, new SteamlessOptions());
 
             run.StartAsync().GetAwaiter().GetResult();
 

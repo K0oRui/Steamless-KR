@@ -32,15 +32,11 @@ namespace Steamless.Unpacker.Common
     using API.PE;
     using API.Services;
 
-    /// <summary>
-    /// The decisions an unpacker makes about its output: which switches to apply to the image, and
-    /// where the result goes. Everything that touches bytes belongs to <see cref="PeImage.Save"/>.
-    /// </summary>
     public static class UnpackedOutput
     {
         public static string PathFor(PeImage file)
         {
-            return file.FilePath + ".unpacked.exe";
+            return file.FilePath + UnpackSession.OutputSuffix;
         }
 
         public static bool Write(
@@ -53,16 +49,14 @@ namespace Steamless.Unpacker.Common
             if (options.ZeroDosStubData && file.DosStub.Length > 0)
                 file.DosStub = new byte[file.DosStub.Length];
 
-            file.RebuildSections(options.DontRealignSections == false);
+            file.RebuildSections(!options.DontRealignSections);
             file.AddressOfEntryPoint = entryPoint;
 
-            // The certificate entry is a file offset, so it needs the realigned overlay start,
-            // which is why this runs after RebuildSections.
             if (bindSection != null && bindSection.Removed)
                 file.RepairHeaderPointers(bindSection.VirtualAddress, bindSection.VirtualSize, logService);
 
             var path = UnpackedOutput.PathFor(file);
-            if (!file.Save(path, options.RecalculateFileChecksum))
+            if (!file.Save(path, options.RecalculateFileChecksum, realignSections: !options.DontRealignSections))
             {
                 logService.OnAddLogMessage(null, new LogMessageEventArgs(" --> Could not write the unpacked file.", LogMessageType.Error));
                 return false;

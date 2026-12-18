@@ -29,12 +29,6 @@ namespace Steamless.API.PE
     using System.IO;
     using System.Text;
 
-    /// <summary>
-    /// One entry of the PE section table: the 40 header bytes plus the body, which stays in the
-    /// file image until a caller reads it. Keeping the header as bytes makes PE32 and PE32+
-    /// sections identical, since their headers are. A replaced body is held here, so a save
-    /// writes what the section holds.
-    /// </summary>
     public sealed class PeSection
     {
         private static readonly byte[] ZeroPad = new byte[0x1000];
@@ -77,25 +71,24 @@ namespace Steamless.API.PE
             set => WriteUInt32(20, value);
         }
 
-        /// <summary>
-        /// A section without a body is not one the unpackers can work with. The stub's own
-        /// `.bind` and code sections always have one.
-        /// </summary>
-        public bool IsValid => this.SizeOfRawData != 0 && this.PointerToRawData != 0;
+        public bool HasRawData => this.SizeOfRawData != 0 && this.PointerToRawData != 0;
 
         public uint GetAlignedSize(uint fileAlignment)
         {
             return (uint)PeImage.Align(this.SizeOfRawData, fileAlignment);
         }
 
-        /// <summary>
-        /// Copies the body, padded to the file alignment. The caller owns the copy, and changes
-        /// to it reach the saved file only through <see cref="PeImage.ReplaceSection"/>.
-        /// </summary>
         internal byte[] Read(uint fileAlignment)
         {
             var data = new byte[this.GetAlignedSize(fileAlignment)];
-            var size = this.Available();
+
+            if (this.m_Replacement != null)
+            {
+                Array.Copy(this.m_Replacement, data, Math.Min(this.m_Replacement.Length, data.Length));
+                return data;
+            }
+
+            var size = this.RawBytesInFile();
 
             if (size > 0)
                 Array.Copy(this.m_FileData, this.m_FileOffset, data, 0, size);
@@ -103,9 +96,6 @@ namespace Steamless.API.PE
             return data;
         }
 
-        /// <summary>
-        /// Keeps the body the next save writes. The section takes ownership of the array.
-        /// </summary>
         internal void Replace(byte[] data)
         {
             this.m_Replacement = data;
@@ -120,7 +110,7 @@ namespace Steamless.API.PE
                 return;
             }
 
-            var size = this.Available();
+            var size = this.RawBytesInFile();
 
             if (size > 0)
                 stream.Write(this.m_FileData, (int)this.m_FileOffset, (int)size);
@@ -128,12 +118,7 @@ namespace Steamless.API.PE
             WritePadding(stream, this.GetAlignedSize(fileAlignment) - size);
         }
 
-        /// <summary>
-        /// The bytes the file actually holds for this section. Realigning rounds the declared size
-        /// up, and a section at the end of the file has no padding behind it, so the declared size
-        /// can point past the buffer. The rest is written as zeros.
-        /// </summary>
-        private uint Available()
+        private uint RawBytesInFile()
         {
             if (this.SizeOfRawData == 0 || this.m_FileOffset >= this.m_FileData.Length)
                 return 0;

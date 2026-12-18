@@ -27,19 +27,16 @@
 
 namespace Steamless.Unpacker.Variant21.x86.Classes
 {
-    /// <summary>
-    /// Common properties shared by both 2.1 header sizes, standard and D0.
-    /// </summary>
     public interface ISteamStub32Var21Header
     {
         uint PayloadDataVirtualAddress { get; }
 
         uint PayloadDataSize { get; }
 
-        uint SteamDRMPDllVirtualAddress { get; }
+        uint DrmpVaPayloadOffset { get; }
 
-        uint SteamDRMPDllSize { get; }
+        uint DrmpSizePayloadOffset { get; }
 
-        uint XTeaKeys { get; }
+        uint XTeaKeysPayloadOffset { get; }
     }
 }

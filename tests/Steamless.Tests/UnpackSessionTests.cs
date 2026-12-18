@@ -4,11 +4,6 @@
     using Steamless.API.Model;
     using Steamless.API.Services;
 
-    /// <summary>
-    /// Folder input and the run report. A session with no plugin folder installed still expands the
-    /// input, which is all these checks need: they are about which files reach the plugins and how a
-    /// failure is counted, not about unpacking.
-    /// </summary>
     internal static class UnpackSessionTests
     {
         public static void FolderInputFindsUpperCaseExecutables()
@@ -22,7 +17,7 @@
             dir.Write("notes.txt", new byte[] { 1, 2, 3 });
 
             using var session = UnpackSession.Load(dir.PathFor("plugins"), new LoggingService());
-            var report = session.Run(new[] { dir.Root }, session.Selections[0], new SteamlessOptions(), CancellationToken.None);
+            var report = session.Run(new[] { dir.Root }, session.Automatic, new SteamlessOptions(), CancellationToken.None);
 
             Assert.Equal(2, report.Outcomes.Count, "files offered to the plugins");
 

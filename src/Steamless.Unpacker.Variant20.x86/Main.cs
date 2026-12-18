@@ -54,7 +54,6 @@ namespace Steamless.Unpacker.Variant20.x86
         {
             this.Step(run, "Disassemble and decode the SteamStub header.");
 
-            // The stub header magic marks the start of the DRM header before the entry point.
             if (!HasHeaderMagic(run.File, HeaderMagic))
                 return false;
 
@@ -101,35 +100,34 @@ namespace Steamless.Unpacker.Variant20.x86
 
         protected override uint GetEntryPoint(V20Run run) => (uint)run.File.RvaFromVa(run.Header.OEP);
 
+        /// <summary>
+        /// The section at BaseOfCode, or the one the stub header names when BaseOfCode points at
+        /// a section with no body.
+        /// </summary>
+        private static PeSection ResolveCodeSection(V20Run run)
+        {
+            var section = run.File.FindSectionAtRva(run.File.BaseOfCode);
+            if (section != null && section.HasRawData)
+                return section;
+
+            if (run.Header.CodeSectionVirtualAddress == 0)
+                return null;
+
+            section = run.File.FindSectionAtRva(run.File.RvaFromVa(run.Header.CodeSectionVirtualAddress));
+            return section != null && section.HasRawData ? section : null;
+        }
+
         private bool TryDecodeCodeSection(V20Run run)
         {
-            var codeSectionRva = (ulong)run.File.BaseOfCode;
-            var codeSection = run.File.FindSectionAtRva(codeSectionRva);
-
-            // Some variants report a wrong BaseOfCode. Fall back to the stub header's code section
-            // address only when the default does not map to a valid section, so working variants
-            // are unaffected.
-            if (codeSection == null || !codeSection.IsValid)
-            {
-                if (run.Header.CodeSectionVirtualAddress != 0)
-                {
-                    var stubSectionRva = run.File.RvaFromVa(run.Header.CodeSectionVirtualAddress);
-                    var stubSection = run.File.FindSectionAtRva(stubSectionRva);
-                    if (stubSection != null && stubSection.IsValid)
-                        codeSectionRva = stubSectionRva;
-                }
-            }
-
-            codeSection = run.File.FindSectionAtRva(codeSectionRva);
-            if (codeSection == null || !codeSection.IsValid)
+            var codeSection = ResolveCodeSection(run);
+            if (codeSection == null)
                 return false;
 
-            if (!StubDrmFlags.EncryptsCodeSectionV20(run.Header.Flags))
+            if (!run.Header.EncryptsCodeSection)
                 return true;
 
             var codeSectionData = run.File.ReadSection(codeSection);
 
-            // Rolling XOR: the declared size can exceed the real section, so cap the walk.
             var key = run.Header.CodeSectionXorKey;
             var blockCount = Math.Min(run.Header.CodeSectionSize >> 2, codeSection.SizeOfRawData >> 2);
 
@@ -140,10 +138,6 @@ namespace Steamless.Unpacker.Variant20.x86
         }
     }
 
-    /// <summary>
-    /// Run state for a 2.0 unpack. The header size decides which of the three structs it is, so the
-    /// interface holds them.
-    /// </summary>
     public sealed class V20Run : UnpackRun
     {
         public ISteamStub32Var20Header Header { get; set; }

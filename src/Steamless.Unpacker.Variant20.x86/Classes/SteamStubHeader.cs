@@ -27,10 +27,10 @@
 
 namespace Steamless.Unpacker.Variant20.x86.Classes
 {
+    using Common;
     using System;
     using System.Runtime.InteropServices;
 
-    // Matches the 856-byte header variant selected during disassembly.
     [StructLayout(LayoutKind.Sequential)]
     public struct SteamStub32Var20_856_Header : ISteamStub32Var20Header
     {
@@ -39,31 +39,30 @@ namespace Steamless.Unpacker.Variant20.x86.Classes
         public uint GetModuleHandleA_idata;
         public uint GetProcAddress_idata;
         public uint GetModuleHandleW_idata;
-        public uint Flags;                     // Protection flags, see StubDrmFlags.
-        public uint Unknown0000;               // Part of a hash check when (Flags & 0x10) is set.
+        public uint Flags;
+        public uint Unknown0000;
         public uint BindSectionVirtualAddress;
         public uint BindSectionCodeSize;
-        public uint BindSectionHash;           // Hash of the .bind code and header. Used only when Flags & 1 is set.
+        public uint BindSectionHash;
         public uint OEP;
         public uint CodeSectionVirtualAddress;
         public uint CodeSectionSize;
-        public uint CodeSectionXorKey;         // Starting XOR key. Used only when Flags & 4 is set.
+        public uint CodeSectionXorKey;
         public uint SteamAppId;
 
         [MarshalAs(UnmanagedType.ByValArray, SizeConst = 0x08)]
         public byte[] SteamAppIDString;
 
         [MarshalAs(UnmanagedType.ByValArray, SizeConst = 0x314)]
-        public byte[] StubData;                 // Misc stub data: strings, error messages, etc.
+        public byte[] StubData;
 
-        uint ISteamStub32Var20Header.Flags => Flags;
+        bool ISteamStub32Var20Header.EncryptsCodeSection => StubDrmFlags.EncryptsCodeSectionV20(Flags);
         uint ISteamStub32Var20Header.OEP => OEP;
         uint ISteamStub32Var20Header.CodeSectionVirtualAddress => CodeSectionVirtualAddress;
         uint ISteamStub32Var20Header.CodeSectionSize => CodeSectionSize;
         uint ISteamStub32Var20Header.CodeSectionXorKey => CodeSectionXorKey;
     }
 
-    // Matches the 884-byte header variant selected during disassembly.
     [StructLayout(LayoutKind.Sequential)]
     public struct SteamStub32Var20_884_Header : ISteamStub32Var20Header
     {
@@ -73,31 +72,30 @@ namespace Steamless.Unpacker.Variant20.x86.Classes
         public uint GetProcAddress_idata;
         public uint LoadLibraryA_idata;
         public uint GetProcAddress_custom;
-        public uint Flags;                     // Protection flags, see StubDrmFlags.
-        public uint Unknown0000;               // Part of a hash check when (Flags & 0x10) is set.
+        public uint Flags;
+        public uint Unknown0000;
         public uint BindSectionVirtualAddress;
         public uint BindSectionCodeSize;
-        public uint BindSectionHash;           // Hash of the .bind code and header. Used only when Flags & 1 is set.
+        public uint BindSectionHash;
         public uint OEP;
         public uint CodeSectionVirtualAddress;
         public uint CodeSectionSize;
-        public uint CodeSectionXorKey;         // Starting XOR key. Used only when Flags & 4 is set.
+        public uint CodeSectionXorKey;
         public uint SteamAppId;
 
         [MarshalAs(UnmanagedType.ByValArray, SizeConst = 0x08)]
         public byte[] SteamAppIDString;
 
         [MarshalAs(UnmanagedType.ByValArray, SizeConst = 0x32C)]
-        public byte[] StubData;                 // Misc stub data: strings, error messages, etc.
+        public byte[] StubData;
 
-        uint ISteamStub32Var20Header.Flags => Flags;
+        bool ISteamStub32Var20Header.EncryptsCodeSection => StubDrmFlags.EncryptsCodeSectionV20(Flags);
         uint ISteamStub32Var20Header.OEP => OEP;
         uint ISteamStub32Var20Header.CodeSectionVirtualAddress => CodeSectionVirtualAddress;
         uint ISteamStub32Var20Header.CodeSectionSize => CodeSectionSize;
         uint ISteamStub32Var20Header.CodeSectionXorKey => CodeSectionXorKey;
     }
 
-    // Matches the 952-byte header variant selected during disassembly.
     [StructLayout(LayoutKind.Sequential)]
     public struct SteamStub32Var20_952_Header : ISteamStub32Var20Header
     {
@@ -107,24 +105,24 @@ namespace Steamless.Unpacker.Variant20.x86.Classes
         public uint GetProcAddress_idata;
         public uint GetModuleHandleW_idata;
         public uint GetProcAddress_bind;
-        public uint Flags;                      // Protection flags, see StubDrmFlags.
-        public uint Unknown0000;                // Part of a hash check when (Flags & 0x10) is set.
+        public uint Flags;
+        public uint Unknown0000;
         public uint BindSectionVirtualAddress;
         public uint BindSectionCodeSize;
-        public uint BindSectionHash;            // Hash of the .bind code and header. Used only when Flags & 1 is set.
+        public uint BindSectionHash;
         public uint OEP;
-        public uint CodeSectionVirtualAddress;  // Possibly the original entry point.
+        public uint CodeSectionVirtualAddress;
         public uint CodeSectionSize;
-        public uint CodeSectionXorKey;          // Starting XOR key. Used only when Flags & 4 is set.
+        public uint CodeSectionXorKey;
         public uint SteamAppID;
 
         [MarshalAs(UnmanagedType.ByValArray, SizeConst = 0x0C)]
         public byte[] SteamAppIDString;
 
         [MarshalAs(UnmanagedType.ByValArray, SizeConst = 0x36C)]
-        public byte[] StubData;                 // Misc stub data: strings, error messages, etc.
+        public byte[] StubData;
 
-        uint ISteamStub32Var20Header.Flags => Flags;
+        bool ISteamStub32Var20Header.EncryptsCodeSection => StubDrmFlags.EncryptsCodeSectionV20(Flags);
         uint ISteamStub32Var20Header.OEP => OEP;
         uint ISteamStub32Var20Header.CodeSectionVirtualAddress => CodeSectionVirtualAddress;
         uint ISteamStub32Var20Header.CodeSectionSize => CodeSectionSize;

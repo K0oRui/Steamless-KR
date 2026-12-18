@@ -34,18 +34,11 @@ namespace Steamless.Unpacker.Common
     using System;
     using System.Collections.Generic;
 
-    /// <summary>
-    /// The 2.1 stub keeps its offsets in the decrypted payload, not its own header, because the
-    /// stub loaded them into SteamDRMP.dll. Finding them takes four strategies in order: a known
-    /// instruction pattern with fixed displacements, the same pattern disassembled, a brute-force
-    /// scan, and then the next pattern.
-    /// </summary>
     public static class Stub21Offsets
     {
         private const int AesIvSize = 16;
 
-        /// <summary>How many offsets the stub loads, in the order it loads them.</summary>
-        public const int Count = 8;
+        private const int Count = Stub21PayloadLayout.ValueCount;
 
         private static readonly string[] Patterns =
         {
@@ -58,9 +51,9 @@ namespace Steamless.Unpacker.Common
         /// Finds the eight offsets the stub reads out of the payload. Every value here is attacker
         /// controlled, so each one is bounds checked against the payload.
         /// </summary>
-        public static bool TryRead(byte[] payload, byte[] drmp, LoggingService logService, out List<int> offsets)
+        public static bool TryRead(byte[] payload, byte[] drmp, LoggingService logService, out Stub21PayloadLayout layout)
         {
-            offsets = null;
+            layout = default;
 
             foreach (var pattern in Patterns)
             {
@@ -77,30 +70,20 @@ namespace Steamless.Unpacker.Common
 
                 foreach (var useFallback in new[] { false, true })
                 {
-                    var fixedOffsets = ReadAtFixedPositions(block, useFallback);
-                    if (fixedOffsets.Count == Count && Validate(payload, fixedOffsets))
-                    {
-                        offsets = fixedOffsets;
+                    if (Stub21PayloadLayout.TryCreate(ReadAtFixedPositions(block, useFallback), out layout) && layout.FitsIn(payload))
                         return true;
-                    }
                 }
 
-                // The fixed positions do not always hold the values; fall back to the disassembler.
-                var dynamicOffsets = ReadByDisassembly(block);
-                if (dynamicOffsets.Count == Count && Validate(payload, dynamicOffsets))
+                if (Stub21PayloadLayout.TryCreate(ReadByDisassembly(block), out layout) && layout.FitsIn(payload))
                 {
                     logService.OnAddLogMessage(null, new LogMessageEventArgs(" --> Extracted the offsets dynamically.", LogMessageType.Debug));
-                    offsets = dynamicOffsets;
                     return true;
                 }
 
-                // Last resort for this pattern: scan the data for a valid layout.
                 logService.OnAddLogMessage(null, new LogMessageEventArgs(" --> Scanning the DRMP data block for an offset layout...", LogMessageType.Debug));
-                var scannedOffsets = Scan(payload, drmp, drmpOffset, logService);
-                if (scannedOffsets != null)
+                if (Scan(payload, drmp, drmpOffset, logService, out layout))
                 {
                     logService.OnAddLogMessage(null, new LogMessageEventArgs(" --> Scan found valid offsets.", LogMessageType.Debug));
-                    offsets = scannedOffsets;
                     return true;
                 }
 
@@ -110,31 +93,27 @@ namespace Steamless.Unpacker.Common
             return false;
         }
 
-        /// <summary>
-        /// Reads the values in the order the stub loads them: flags, app id, OEP, code section,
-        /// encrypted size, AES key, then the IV pair derived from one displacement.
-        /// </summary>
         private static List<int> ReadAtFixedPositions(byte[] data, bool useFallback)
         {
-            var offset0 = 2; // Flags
-            var offset1 = 14; // Steam App Id
-            var offset2 = useFallback ? 25 : 26; // OEP
-            var offset3 = useFallback ? 36 : 38; // Code Section Virtual Address
-            var offset4 = useFallback ? 47 : 50; // Code Section Virtual Size (Encrypted Size)
-            var offset5 = useFallback ? 61 : 62; // Code Section AES Key
-            var offset6 = useFallback ? 72 : 67; // Code Section AES Iv
+            var flagsOffset = 2;
+            var appIdOffset = 14;
+            var oepOffset = useFallback ? 25 : 26;
+            var codeVaOffset = useFallback ? 36 : 38;
+            var codeSizeOffset = useFallback ? 47 : 50;
+            var aesKeyOffset = useFallback ? 61 : 62;
+            var aesIvField = useFallback ? 72 : 67;
 
             var offsets = new List<int>
                 {
-                    BitConverter.ToInt32(data, offset0),
-                    BitConverter.ToInt32(data, offset1),
-                    BitConverter.ToInt32(data, offset2),
-                    BitConverter.ToInt32(data, offset3),
-                    BitConverter.ToInt32(data, offset4),
-                    BitConverter.ToInt32(data, offset5)
+                    BitConverter.ToInt32(data, flagsOffset),
+                    BitConverter.ToInt32(data, appIdOffset),
+                    BitConverter.ToInt32(data, oepOffset),
+                    BitConverter.ToInt32(data, codeVaOffset),
+                    BitConverter.ToInt32(data, codeSizeOffset),
+                    BitConverter.ToInt32(data, aesKeyOffset)
                 };
 
-            var aesIvOffset = BitConverter.ToInt32(data, offset6);
+            var aesIvOffset = BitConverter.ToInt32(data, aesIvField);
             offsets.Add(aesIvOffset);
             offsets.Add(aesIvOffset + AesIvSize);
 
@@ -142,100 +121,63 @@ namespace Steamless.Unpacker.Common
         }
 
         /// <summary>
-        /// Reads the offset values in the order the stub loads them: mov for the scalars, lea for
-        /// the AES key, add for the stolen block. The trailing add can follow a mov that loads
-        /// GetModuleHandleA, so one mov is skipped after the lea.
+        /// Reads the block the way SteamDRMP.dll runs it: five loads of payload values, then a
+        /// `lea` that points at the AES key and an `add` that points at the IV. The stolen block
+        /// follows the IV.
         /// </summary>
         private static List<int> ReadByDisassembly(byte[] data)
         {
             var offsets = new List<int>();
-            var count = 0;
+            int? aesKey = null;
 
             try
             {
-                var skipMov = false;
                 var reader = new ByteArrayCodeReader(data);
                 var decoder = Decoder.Create(32, reader);
                 var endRip = decoder.IP + (uint)data.Length;
 
                 while (decoder.IP < endRip && reader.CanReadByte)
                 {
-                    if (count >= Count)
-                        break;
-
                     var instruction = decoder.Decode();
 
-                    if (!skipMov && instruction.Mnemonic == Mnemonic.Mov &&
-                        instruction.Op0Kind == OpKind.Register && instruction.Op1Kind == OpKind.Memory)
+                    if (aesKey == null && instruction.Mnemonic == Mnemonic.Mov &&
+                        instruction.Op0Kind == OpKind.Register && instruction.Op1Kind == OpKind.Memory &&
+                        instruction.MemoryBase != Register.None)
                     {
-                        count++;
                         offsets.Add((int)instruction.MemoryDisplacement32);
                     }
 
-                    if (instruction.Code == Code.Lea_r32_m &&
-                        instruction.Op0Kind == OpKind.Register && instruction.Op1Kind == OpKind.Memory)
-                    {
-                        count += 2;
-                        offsets.Add((int)instruction.MemoryDisplacement32);
-                        offsets.Add((int)instruction.MemoryDisplacement32 + AesIvSize);
+                    if (aesKey == null && instruction.Code == Code.Lea_r32_m)
+                        aesKey = (int)instruction.MemoryDisplacement32;
 
-                        skipMov = true;
-                    }
-
-                    if (instruction.Mnemonic == Mnemonic.Add &&
+                    if (aesKey != null && instruction.Mnemonic == Mnemonic.Add &&
                         instruction.Op0Kind == OpKind.Register && StubDisassembler.IsImmediate32(instruction.Op1Kind))
                     {
-                        count++;
-                        offsets.Add((int)instruction.Immediate32);
+                        if (offsets.Count != Count - 3)
+                            break;
+
+                        var aesIv = (int)instruction.Immediate32;
+                        offsets.Add(aesKey.Value);
+                        offsets.Add(aesIv);
+                        offsets.Add(aesIv + AesIvSize);
+                        return offsets;
                     }
                 }
-
-                return offsets;
             }
             catch (Exception)
             {
-                return new List<int>();
-            }
-        }
-
-        private static bool Validate(byte[] payload, List<int> offsets)
-        {
-            if (offsets.Count != Count)
-                return false;
-
-            // The offsets come from the payload itself. Use long arithmetic so a value near
-            // int.MaxValue cannot overflow the bounds checks.
-            if (!PeHelpers.IsValidRange(payload, offsets[0], 4))
-                return false;
-
-            // Validate the OEP and code section addresses, which later steps consume.
-            if (!PeHelpers.IsValidRange(payload, offsets[2], 4))
-                return false;
-            if (!PeHelpers.IsValidRange(payload, offsets[3], 4))
-                return false;
-
-            var flags = BitConverter.ToUInt32(payload, offsets[0]);
-            if (StubDrmFlags.EncryptsCodeSectionV21(flags))
-            {
-                // File is encrypted; validate the encryption-related offsets.
-                if (!PeHelpers.IsValidRange(payload, offsets[4], 4))
-                    return false;
-                if (!PeHelpers.IsValidRange(payload, offsets[5], 32))
-                    return false;
-                if (!PeHelpers.IsValidRange(payload, offsets[6], 16))
-                    return false;
-                if (!PeHelpers.IsValidRange(payload, offsets[7], 16))
-                    return false;
             }
 
-            return true;
+            return new List<int>();
         }
 
-        private static List<int> Scan(byte[] payload, byte[] drmp, long scanOffset, LoggingService logService)
+        private static bool Scan(byte[] payload, byte[] drmp, long scanOffset, LoggingService logService, out Stub21PayloadLayout layout)
         {
+            layout = default;
+
             var copySize = Math.Min(1024, drmp.Length - (int)scanOffset);
             if (copySize <= 0)
-                return null;
+                return false;
 
             var data = new byte[copySize];
             Array.Copy(drmp, scanOffset, data, 0, copySize);
@@ -246,36 +188,25 @@ namespace Steamless.Unpacker.Common
                 for (var j = 0; j < 6; j++)
                     values.Add(BitConverter.ToInt32(data, start + (j * 4)));
 
-                // values[6] is the IV offset, which also gives the stolen-block offset.
                 var ivOffset = BitConverter.ToInt32(data, start + (6 * 4));
                 values.Add(ivOffset);
                 values.Add(ivOffset + AesIvSize);
 
-                if (!PeHelpers.IsValidRange(payload, values[0], 4))
+                if (!Stub21PayloadLayout.TryCreate(values, out var candidate) || !candidate.FitsIn(payload))
                     continue;
 
-                var flags = BitConverter.ToUInt32(payload, values[0]);
-                var encrypted = StubDrmFlags.EncryptsCodeSectionV21(flags);
-
-                if (!PeHelpers.IsValidRange(payload, values[3], 4))
-                    continue;
-
-                if (encrypted)
+                if (candidate.EncryptsCodeSection(payload))
                 {
-                    if (!PeHelpers.IsValidRange(payload, values[4], 4)) continue;
-                    if (!PeHelpers.IsValidRange(payload, values[5], 32)) continue;
-                    if (!PeHelpers.IsValidRange(payload, values[6], 16)) continue;
-                    if (!PeHelpers.IsValidRange(payload, values[7], 16)) continue;
-
-                    if ((long)values[5] + 32 > values[6]) continue;
-                    if ((long)values[6] + 16 != values[7]) continue;
+                    if ((long)candidate.AesKey + 32 > candidate.AesIv) continue;
+                    if ((long)candidate.AesIv + 16 != candidate.StolenBlock) continue;
                 }
 
                 logService.OnAddLogMessage(null, new LogMessageEventArgs($" --> Found a valid offset layout at byte {start}.", LogMessageType.Debug));
-                return values;
+                layout = candidate;
+                return true;
             }
 
-            return null;
+            return false;
         }
     }
 }

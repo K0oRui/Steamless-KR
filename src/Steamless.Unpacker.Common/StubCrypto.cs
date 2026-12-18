@@ -29,12 +29,16 @@ namespace Steamless.Unpacker.Common
 {
     using System;
 
-    /// <summary>
-    /// The two ciphers SteamStub uses: a rolling XOR over 32-bit words, and the XTEA variant that
-    /// stores the SteamDRMP.dll blob.
-    /// </summary>
     public static class StubCrypto
     {
+        public const int XteaBlockSize = 8;
+
+        /// <summary>Rounds a size down to whole XTEA blocks, the only unit the cipher decrypts.</summary>
+        public static long AlignToXteaBlocks(long size)
+        {
+            return size - (size % XteaBlockSize);
+        }
+
         /// <summary>
         /// XOR decrypts with a rolling key: each word becomes the key for the next. A zero key
         /// takes the first data word as the starting key.
@@ -85,9 +89,6 @@ namespace Steamless.Unpacker.Common
             }
         }
 
-        /// <summary>
-        /// One XTEA block, decrypted with the standard 32 rounds.
-        /// </summary>
         private static void DecryptXteaBlock(ref uint[] result, uint[] keys, uint v1, uint v2, uint rounds = 32)
         {
             const uint delta = 0x9E3779B9;

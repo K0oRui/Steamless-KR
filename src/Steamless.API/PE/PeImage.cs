@@ -33,14 +33,9 @@ namespace Steamless.API.PE
     using System.Collections.Generic;
     using System.IO;
 
-    /// <summary>
-    /// A parsed PE32 or PE32+ image. One type covers both architectures because only field
-    /// widths and two offset tables differ. Header bytes stay as arrays and are patched in
-    /// place, so a save rewrites only the fields that changed.
-    /// </summary>
     public sealed class PeImage
     {
-        private static readonly byte[] ZeroChecksum = new byte[4];
+        private const int MaxTlsCallbacks = 128;
 
         private readonly byte[] m_FileHeader;
         private readonly byte[] m_OptionalHeader;
@@ -57,11 +52,6 @@ namespace Steamless.API.PE
             this.m_OptionalHeader = optionalHeader;
         }
 
-        /// <summary>
-        /// Reads and validates a PE image. A rejected file keeps the reason, including corrupt
-        /// alignments that would otherwise drive multi-gigabyte allocations. This is the only
-        /// place a file is read from disk.
-        /// </summary>
         public static PeLoadResult Load(string path)
         {
             if (string.IsNullOrEmpty(path) || !File.Exists(path))
@@ -77,32 +67,31 @@ namespace Steamless.API.PE
                 return PeLoadResult.Failed(PeLoadFailure.Unreadable);
             }
 
-            if (data.Length < PeConstants.DosHeaderSize + 24)
+            const int ntHeadersPrefix = PeConstants.NtSignatureSize + PeConstants.FileHeaderSize;
+
+            if (data.Length < PeConstants.DosHeaderSize + ntHeadersPrefix)
                 return PeLoadResult.Failed(PeLoadFailure.TooSmall);
 
             if (BitConverter.ToUInt16(data, 0) != PeConstants.DosSignature)
                 return PeLoadResult.Failed(PeLoadFailure.NotDosExecutable);
 
-            var ntOffset = BitConverter.ToInt32(data, 0x3C);
+            var ntOffset = BitConverter.ToInt32(data, PeConstants.NtHeadersOffsetField);
 
-            // e_lfanew must leave room for the DOS header and the NT signature + file header.
-            if (ntOffset < PeConstants.DosHeaderSize || ntOffset > data.Length - 24)
+            if (ntOffset < PeConstants.DosHeaderSize || ntOffset > data.Length - ntHeadersPrefix)
                 return PeLoadResult.Failed(PeLoadFailure.BadNtOffset);
 
             if (BitConverter.ToUInt32(data, ntOffset) != PeConstants.NtSignature)
                 return PeLoadResult.Failed(PeLoadFailure.NotPortableExecutable);
 
-            var fileHeader = new byte[20];
-            Array.Copy(data, ntOffset + 4, fileHeader, 0, fileHeader.Length);
+            var fileHeader = new byte[PeConstants.FileHeaderSize];
+            Array.Copy(data, ntOffset + PeConstants.NtSignatureSize, fileHeader, 0, fileHeader.Length);
 
             if (BitConverter.ToUInt16(fileHeader, 2) == 0)
                 return PeLoadResult.Failed(PeLoadFailure.NoSections);
 
             var optionalSize = BitConverter.ToUInt16(fileHeader, 16);
-            var optionalOffset = ntOffset + 24;
+            var optionalOffset = ntOffset + ntHeadersPrefix;
 
-            // The optional header must keep at least its magic word inside the file. A zero size
-            // at the end of the file passes a bare offset check and throws here.
             if (optionalSize < 2 || optionalOffset > data.Length - optionalSize)
                 return PeLoadResult.Failed(PeLoadFailure.OptionalHeaderOutsideFile);
 
@@ -144,27 +133,13 @@ namespace Steamless.API.PE
                 if ((ulong)section.PointerToRawData + section.SizeOfRawData > (ulong)data.Length)
                     return PeLoadResult.Failed(PeLoadFailure.SectionOutsideFile);
 
-                // A body that starts inside the header block would overwrite the DOS header, the NT
-                // headers and the section table on write. Sections without a body may point
-                // anywhere, including zero.
                 if (section.SizeOfRawData != 0 && section.PointerToRawData < headerEnd)
                     return PeLoadResult.Failed(PeLoadFailure.SectionOverlapsHeaders);
 
                 image.m_Sections.Add(section);
             }
 
-            // The overlay starts after the last section with a body. A bodyless section may point
-            // anywhere, including zero, so using its pointer would make the whole file look like
-            // the overlay and the save would append the input to itself.
-            var endOfSections = (long)headerEnd;
-            foreach (var section in image.m_Sections)
-            {
-                if (section.SizeOfRawData == 0)
-                    continue;
-
-                endOfSections = Math.Max(endOfSections, (long)section.PointerToRawData + section.SizeOfRawData);
-            }
-
+            var endOfSections = image.EndOfSectionBodies(headerEnd);
             if (endOfSections < data.Length)
                 image.m_OverlayOffset = endOfSections;
 
@@ -174,10 +149,18 @@ namespace Steamless.API.PE
             return PeLoadResult.Loaded(image);
         }
 
-        /// <summary>
-        /// The bytes between the DOS header and the NT headers. In a packed game this is
-        /// executable junk, and the user may have asked to zero it.
-        /// </summary>
+        private long EndOfSectionBodies(long headerEnd)
+        {
+            var end = headerEnd;
+            foreach (var section in this.m_Sections)
+            {
+                if (section.HasRawData)
+                    end = Math.Max(end, (long)section.PointerToRawData + section.SizeOfRawData);
+            }
+
+            return end;
+        }
+
         private static byte[] BuildDosStub(byte[] data, int ntOffset)
         {
             var size = ntOffset - PeConstants.DosHeaderSize;
@@ -218,8 +201,7 @@ namespace Steamless.API.PE
 
             var callbacks = this.FileOffsetFromRva(this.RvaFromVa(this.TlsDirectory.AddressOfCallBacks));
 
-            // Callbacks are a null-terminated list; the count cap guards against corrupt addresses.
-            for (var x = 0; x < 128; x++)
+            for (var x = 0; x < MaxTlsCallbacks; x++)
             {
                 var entry = (long)callbacks + (x * pointerSize);
                 if (!PeHelpers.IsValidRange(data, entry, pointerSize))
@@ -281,8 +263,7 @@ namespace Steamless.API.PE
         }
 
         /// <summary>
-        /// Aligns every section and recomputes SizeOfImage. A save runs this first so the section
-        /// table, the bodies and the image size agree.
+        /// Aligns every section and recomputes SizeOfImage. <see cref="Save"/> runs this itself.
         /// </summary>
         public void RebuildSections(bool realign = true)
         {
@@ -302,8 +283,18 @@ namespace Steamless.API.PE
                 }
             }
 
+            if (this.m_Sections.Count == 0)
+                return;
+
             var last = this.m_Sections[this.m_Sections.Count - 1];
-            this.SizeOfImage = (uint)Align(last.VirtualAddress + (ulong)last.VirtualSize, sectionAlignment);
+            var mappedSize = last.VirtualSize == 0 ? last.SizeOfRawData : last.VirtualSize;
+
+            this.SizeOfImage = (uint)Align(last.VirtualAddress + (ulong)mappedSize, sectionAlignment);
+        }
+
+        public bool IsLastSection(PeSection section)
+        {
+            return this.m_Sections.Count > 0 && this.m_Sections[this.m_Sections.Count - 1] == section;
         }
 
         public ulong RvaFromVa(ulong va)
@@ -394,17 +385,15 @@ namespace Steamless.API.PE
         /// The write lands in a temp file and replaces the path only when it is complete, so a
         /// failed run cannot leave a truncated result or a half-updated checksum behind.
         /// </summary>
-        /// <remarks>
-        /// This is the only place that writes bytes. Everything a caller wants changed has to
-        /// change on the image first: the entry point, header fields, tables or a body.
-        /// </remarks>
-        public bool Save(string path, bool recalculateChecksum)
+        public bool Save(string path, bool recalculateChecksum, bool realignSections = false)
         {
             var tempPath = path + ".tmp";
             FileStream stream = null;
 
             try
             {
+                this.RebuildSections(realignSections);
+
                 stream = new FileStream(tempPath, FileMode.Create, FileAccess.ReadWrite);
 
                 stream.Write(this.m_FileData, 0, PeConstants.DosHeaderSize);
@@ -422,8 +411,6 @@ namespace Steamless.API.PE
                 {
                     stream.Write(section.HeaderBytes, 0, PeConstants.SectionHeaderSize);
 
-                    // Bodies are not in header order once a section is removed or the file realigned,
-                    // so each one is placed at its own raw offset.
                     var nextHeaderOffset = stream.Position;
                     stream.Position = section.PointerToRawData;
 
@@ -433,22 +420,28 @@ namespace Steamless.API.PE
                 }
 
                 stream.Position = stream.Length;
+                var overlayStart = stream.Position;
                 this.WriteOverlay(stream);
 
-                // The checksum covers the whole file with its own field read as zero. Zeroing and
-                // patching here keeps a stale value from the source out of the saved file.
-                var checksumOffset = optionalHeaderOffset + PeConstants.CheckSumOffset;
-                stream.Position = checksumOffset;
-                stream.Write(PeImage.ZeroChecksum, 0, 4);
-
-                if (recalculateChecksum)
+                // The certificate entry is a file offset into the overlay, so it moves by however
+                // far the overlay moved. Only the saved bytes change; the header keeps the source
+                // offset so a second save computes the same value.
+                var certificateTable = this.CertificateTable;
+                if (this.m_OverlayOffset >= 0 && certificateTable.Size > 0 &&
+                    certificateTable.VirtualAddress >= this.m_OverlayOffset &&
+                    certificateTable.VirtualAddress < this.m_FileData.Length)
                 {
-                    stream.Position = 0;
-                    var checksum = PeHelpers.ComputePeChecksum(stream);
+                    var moved = overlayStart + (certificateTable.VirtualAddress - this.m_OverlayOffset);
 
-                    stream.Position = checksumOffset;
-                    stream.Write(BitConverter.GetBytes(checksum), 0, 4);
+                    stream.Position = optionalHeaderOffset + PeConstants.DataDirectoryOffset(this.Is64Bit, PeDirectory.Certificate);
+                    stream.Write(BitConverter.GetBytes((uint)moved), 0, 4);
                 }
+
+                var checksumOffset = optionalHeaderOffset + PeConstants.CheckSumOffset;
+                var checksum = recalculateChecksum ? PeHelpers.ComputePeChecksum(stream, checksumOffset) : 0u;
+
+                stream.Position = checksumOffset;
+                stream.Write(BitConverter.GetBytes(checksum), 0, 4);
 
                 stream.Dispose();
                 stream = null;
@@ -461,7 +454,6 @@ namespace Steamless.API.PE
                 stream?.Dispose();
                 stream = null;
 
-                // Never leave a half-written file behind under the name of a successful result.
                 PeImage.TryDelete(tempPath);
                 return false;
             }
@@ -472,10 +464,8 @@ namespace Steamless.API.PE
         }
 
         /// <summary>
-        /// Repoints the header entries that referenced a removed `.bind` section: the import table
-        /// when it lived inside, and the certificate table, which is a file offset and moves with
-        /// the overlay. Runs after the realign, because the certificate entry moves with the new
-        /// overlay start.
+        /// Repoints the import table when it lived inside a removed `.bind` section. The
+        /// certificate table, a file offset into the overlay, is moved by <see cref="Save"/>.
         /// </summary>
         public void RepairHeaderPointers(ulong removedVa, ulong removedSize, LoggingService logService)
         {
@@ -487,7 +477,7 @@ namespace Steamless.API.PE
                 importTable.VirtualAddress < removedVa + removedSize)
             {
                 var rdata = this.FindSection(".rdata");
-                if (rdata != null && rdata.IsValid)
+                if (rdata != null && rdata.HasRawData)
                 {
                     var rdataData = this.ReadSection(rdata);
                     var importRva = PeImage.FindImportDescriptorInRdata(rdataData, rdata.VirtualAddress);
@@ -500,19 +490,6 @@ namespace Steamless.API.PE
                         logService.OnAddLogMessage(null, new LogMessageEventArgs($" --> Import table now points to RVA 0x{importRva:X8}", LogMessageType.Debug));
                     }
                 }
-            }
-
-            // The security entry is a file offset, not an RVA, so it moves with the overlay.
-            var certificateTable = this.CertificateTable;
-            if (certificateTable.VirtualAddress > 0 && certificateTable.Size > 0)
-            {
-                var lastSection = this.m_Sections[this.m_Sections.Count - 1];
-                var overlayStart = lastSection.PointerToRawData + lastSection.SizeOfRawData;
-
-                certificateTable.VirtualAddress = overlayStart;
-                this.CertificateTable = certificateTable;
-
-                logService.OnAddLogMessage(null, new LogMessageEventArgs($" --> Certificate table now points to file offset 0x{overlayStart:X8}", LogMessageType.Debug));
             }
         }
 
@@ -536,10 +513,6 @@ namespace Steamless.API.PE
             }
         }
 
-        /// <summary>
-        /// Finds an import descriptor in `.rdata` whose name ends in `.dll` and whose IAT and
-        /// lookup RVAs also land inside the section. Returns 0 when none matches.
-        /// </summary>
         private static uint FindImportDescriptorInRdata(byte[] rdataData, uint rdataRva)
         {
             for (int offset = 0; offset < rdataData.Length - 20; offset += 4)
@@ -627,33 +600,33 @@ namespace Steamless.API.PE
 
         public PeDataDirectory ImportTable
         {
-            get => this.ReadDataDirectory(PeConstants.ImportDirectoryIndex);
-            set => this.WriteDataDirectory(PeConstants.ImportDirectoryIndex, value);
+            get => this.ReadDataDirectory(PeDirectory.Import);
+            set => this.WriteDataDirectory(PeDirectory.Import, value);
         }
 
         public PeDataDirectory CertificateTable
         {
-            get => this.ReadDataDirectory(PeConstants.CertificateDirectoryIndex);
-            set => this.WriteDataDirectory(PeConstants.CertificateDirectoryIndex, value);
+            get => this.ReadDataDirectory(PeDirectory.Certificate);
+            set => this.WriteDataDirectory(PeDirectory.Certificate, value);
         }
 
-        public PeDataDirectory TlsTable => this.ReadDataDirectory(PeConstants.TlsDirectoryIndex);
+        public PeDataDirectory TlsTable => this.ReadDataDirectory(PeDirectory.Tls);
 
         public PeTlsDirectory TlsDirectory { get; private set; }
 
         public List<ulong> TlsCallbacks { get; } = new List<ulong>();
 
-        private PeDataDirectory ReadDataDirectory(int index)
+        private PeDataDirectory ReadDataDirectory(PeDirectory directory)
         {
-            var offset = PeConstants.DataDirectoryOffset(this.Is64Bit) + (index * 8);
+            var offset = PeConstants.DataDirectoryOffset(this.Is64Bit, directory);
             return new PeDataDirectory(this.ReadOptionalUInt32(offset), this.ReadOptionalUInt32(offset + 4));
         }
 
-        private void WriteDataDirectory(int index, PeDataDirectory directory)
+        private void WriteDataDirectory(PeDirectory directory, PeDataDirectory value)
         {
-            var offset = PeConstants.DataDirectoryOffset(this.Is64Bit) + (index * 8);
-            this.WriteOptionalUInt32(offset, directory.VirtualAddress);
-            this.WriteOptionalUInt32(offset + 4, directory.Size);
+            var offset = PeConstants.DataDirectoryOffset(this.Is64Bit, directory);
+            this.WriteOptionalUInt32(offset, value.VirtualAddress);
+            this.WriteOptionalUInt32(offset + 4, value.Size);
         }
     }
 }

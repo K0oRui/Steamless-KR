@@ -30,28 +30,24 @@ namespace Steamless.Unpacker.Variant3x.Classes
     using Common;
     using System.Runtime.InteropServices;
 
-    /// <summary>
-    /// The SteamStub 3.x header. The 32-bit and 64-bit stubs lay this struct out identically, so
-    /// one type covers both; only the declared header size differs (0xB0 or 0xD0).
-    /// </summary>
     [StructLayout(LayoutKind.Sequential)]
     public struct SteamStubVar30Header
     {
         public uint XorKey;
-        public uint Signature; // 0xC0DEC0DE signature to validate this header is proper.
+        public uint Signature;
         public ulong ImageBase;
         public uint AddressOfEntryPoint;
-        public uint BindSectionOffset; // Offset relative to AddressOfEntryPoint, e.g. RVA(AddressOfEntryPoint - BindSectionOffset).
-        public uint Unknown0000; // [Cyanic] Likely the .bind code size.
+        public uint BindSectionOffset;
+        public uint Unknown0000;
         public uint OriginalEntryPoint;
-        public uint Unknown0001; // [Cyanic] Likely an offset to a string table.
+        public uint Unknown0001;
         public uint PayloadSize;
         public uint DRMPDllOffset;
         public uint DRMPDllSize;
         public uint SteamAppId;
         public uint Flags;
         public uint BindSectionVirtualSize;
-        public uint Unknown0002; // [Cyanic] Likely a hash of some sort.
+        public uint Unknown0002;
         public uint CodeSectionVirtualAddress;
         public uint CodeSectionRawSize;
 
@@ -62,12 +58,12 @@ namespace Steamless.Unpacker.Variant3x.Classes
         public byte[] AES_IV;
 
         [MarshalAs(UnmanagedType.ByValArray, SizeConst = 0x10)]
-        public byte[] CodeSectionStolenData; // The first 16 bytes of the code section, moved here before encryption.
+        public byte[] CodeSectionStolenData;
 
         [MarshalAs(UnmanagedType.ByValArray, SizeConst = 0x04)]
-        public uint[] EncryptionKeys; // XTEA keys used for decrypting the SteamDRMP.dll file.
+        public uint[] DrmpXteaKeys;
 
-        public uint HasTlsCallback; // Set when the file was protected with a TLS callback.
+        public uint HasTlsCallback;
         public uint Unknown0004;
         public uint Unknown0005;
         public uint Unknown0006;
@@ -82,9 +78,6 @@ namespace Steamless.Unpacker.Variant3x.Classes
         public uint Unknown0010;
         public uint Unknown0011;
 
-        /// <summary>
-        /// Projects this layout into the width-independent shape the shared 3.x steps read.
-        /// </summary>
         public Stub3xHeader ToStub3xHeader()
         {
             return new Stub3xHeader
@@ -102,8 +95,8 @@ namespace Steamless.Unpacker.Variant3x.Classes
                 AES_Key = this.AES_Key,
                 AES_IV = this.AES_IV,
                 CodeSectionStolenData = this.CodeSectionStolenData,
-                EncryptionKeys = this.EncryptionKeys,
-                HasTlsCallback = this.HasTlsCallback,
+                DrmpXteaKeys = this.DrmpXteaKeys,
+                RepairsTlsCallback = this.HasTlsCallback == 1,
             };
         }
     }

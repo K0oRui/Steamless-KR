@@ -29,6 +29,8 @@ namespace Steamless.API.Services
     using System;
     using System.Collections.Generic;
     using System.Collections.ObjectModel;
+    using System.Collections.Specialized;
+    using System.ComponentModel;
 
     /// <summary>
     /// A feed as a list a host can bind. The feed owns the rules; this only replays its changes
@@ -39,7 +41,7 @@ namespace Steamless.API.Services
     {
         private readonly LogFeed m_Feed;
         private readonly Action<Action> m_Marshal;
-        private readonly ObservableCollection<LogEntry> m_Items;
+        private readonly EntryCollection m_Items;
         private readonly List<LogChange> m_Pending = new List<LogChange>();
         private readonly object m_Gate = new object();
         private bool m_Scheduled;
@@ -52,7 +54,7 @@ namespace Steamless.API.Services
 
             this.m_Feed = feed;
             this.m_Marshal = marshal ?? (action => action());
-            this.m_Items = new ObservableCollection<LogEntry>(feed.Entries);
+            this.m_Items = new EntryCollection(feed.Entries);
             this.Items = new ReadOnlyObservableCollection<LogEntry>(this.m_Items);
 
             this.m_Feed.Changed += this.OnChanged;
@@ -70,10 +72,6 @@ namespace Steamless.API.Services
             this.m_Feed.Changed -= this.OnChanged;
         }
 
-        /// <summary>
-        /// Queues the change and asks the host to drain the queue once. A burst of lines arrives on
-        /// one producer thread, so this turns thousands of dispatcher posts into one.
-        /// </summary>
         private void OnChanged(object? sender, LogChange change)
         {
             lock (this.m_Gate)
@@ -117,13 +115,56 @@ namespace Steamless.API.Services
                     break;
 
                 case LogChangeKind.Removed:
-                    foreach (var entry in change.Entries)
-                        this.m_Items.Remove(entry);
+                    this.m_Items.RemoveOldest(change.Entries);
                     break;
 
                 case LogChangeKind.Cleared:
                     this.m_Items.Clear();
                     break;
+            }
+        }
+
+        private sealed class EntryCollection : ObservableCollection<LogEntry>
+        {
+            public EntryCollection(IEnumerable<LogEntry> entries)
+                : base(entries)
+            {
+            }
+
+            public void RemoveOldest(IReadOnlyList<LogEntry> entries)
+            {
+                if (entries.Count == 0)
+                    return;
+
+                if (entries.Count == 1 || !this.StartsWith(entries) || this.Items is not List<LogEntry> list)
+                {
+                    foreach (var entry in entries)
+                        this.Remove(entry);
+                    return;
+                }
+
+                this.CheckReentrancy();
+
+                var removed = list.GetRange(0, entries.Count);
+                list.RemoveRange(0, entries.Count);
+
+                this.OnPropertyChanged(new PropertyChangedEventArgs(nameof(this.Count)));
+                this.OnPropertyChanged(new PropertyChangedEventArgs("Item[]"));
+                this.OnCollectionChanged(new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Remove, removed, 0));
+            }
+
+            private bool StartsWith(IReadOnlyList<LogEntry> entries)
+            {
+                if (entries.Count > this.Count)
+                    return false;
+
+                for (var x = 0; x < entries.Count; x++)
+                {
+                    if (!ReferenceEquals(this.Items[x], entries[x]))
+                        return false;
+                }
+
+                return true;
             }
         }
     }
