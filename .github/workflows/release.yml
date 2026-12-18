@@ -20,6 +20,10 @@ on:
         options:
           - full
           - prerelease
+      highlights:
+        description: "Summary at the top of the release notes (optional)"
+        required: false
+        type: string
       build_windows:
         description: "Build Windows (GUI + CLI + plugins)"
         required: false
@@ -79,14 +83,17 @@ jobs:
 
       - name: Generate changelog
         shell: bash
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          CHANGELOG_FROM: ${{ inputs.changelog_from }}
+          HIGHLIGHTS: ${{ inputs.highlights }}
+          BUILD_WINDOWS: ${{ inputs.build_windows }}
+          BUILD_LINUX: ${{ inputs.build_linux }}
         run: |
-          VERSION="${{ steps.version.outputs.version }}"
-          REPO_URL="https://github.com/${{ github.repository }}/commit"
-
           git fetch --tags --force
 
-          if [ -n "${{ inputs.changelog_from }}" ]; then
-            PREV_TAG="${{ inputs.changelog_from }}"
+          if [ -n "$CHANGELOG_FROM" ]; then
+            PREV_TAG="$CHANGELOG_FROM"
           else
             PREV_TAG=$(git describe --tags --abbrev=0 --exclude="$VERSION" 2>/dev/null || \
                        git rev-list --tags --skip=1 --max-count=1 | xargs -r git describe --tags --abbrev=0 2>/dev/null || \
@@ -96,48 +103,35 @@ jobs:
           echo "Current Version: $VERSION"
           echo "Previous Tag: ${PREV_TAG:-<none>}"
 
+          RANGE=()
           if [ -n "$PREV_TAG" ]; then
-            COMMITS=$(git log "$PREV_TAG"..HEAD --pretty=format:"%s|||%h" --no-merges)
-          else
-            COMMITS=$(git log -30 --pretty=format:"%s|||%h" --no-merges)
+            RANGE=("$PREV_TAG..HEAD")
           fi
 
-          FEATS="" FIXES="" REFACTORS="" CIS="" STYLES="" DOCS="" CHORES="" OTHERS=""
-
-          while IFS= read -r line; do
-            [ -z "$line" ] && continue
-            MSG="${line%%|||*}"
-            HASH="${line##*|||}"
-            ENTRY="- ${MSG} ([${HASH}](${REPO_URL}/${HASH}))"
-
-            case "$MSG" in
-              feat:*)     FEATS="${FEATS}${ENTRY}"$'\n' ;;
-              fix:*)      FIXES="${FIXES}${ENTRY}"$'\n' ;;
-              refactor:*) REFACTORS="${REFACTORS}${ENTRY}"$'\n' ;;
-              ci:*)       CIS="${CIS}${ENTRY}"$'\n' ;;
-              style:*)    STYLES="${STYLES}${ENTRY}"$'\n' ;;
-              docs:*)     DOCS="${DOCS}${ENTRY}"$'\n' ;;
-              chore:*)    CHORES="${CHORES}${ENTRY}"$'\n' ;;
-              *)          OTHERS="${OTHERS}${ENTRY}"$'\n' ;;
-            esac
-          done <<< "$COMMITS"
-
-          strip_prefix() {
-            echo "$1" | sed -E 's/^- (feat|fix|refactor|ci|style|docs|chore)(\([^)]*\))?:\s*/- /'
-          }
+          pipx run --spec git-cliff==2.14.2 git-cliff --config .github/cliff.toml \
+            --ignore-tags '.*' --strip all --output changes.md "${RANGE[@]}"
 
           {
-            echo "## What's Changed"
-            echo ""
-
-            [ -n "$FEATS" ]     && { echo "### Features";      echo ""; echo "$(strip_prefix "$FEATS")"; }
-            [ -n "$FIXES" ]     && { echo "### Bug Fixes";     echo ""; echo "$(strip_prefix "$FIXES")"; }
-            [ -n "$REFACTORS" ] && { echo "### Refactoring";   echo ""; echo "$(strip_prefix "$REFACTORS")"; }
-            [ -n "$CIS" ]       && { echo "### CI/CD";         echo ""; echo "$(strip_prefix "$CIS")"; }
-            [ -n "$STYLES" ]    && { echo "### Style";         echo ""; echo "$(strip_prefix "$STYLES")"; }
-            [ -n "$DOCS" ]      && { echo "### Documentation"; echo ""; echo "$(strip_prefix "$DOCS")"; }
-            [ -n "$CHORES" ]    && { echo "### Chores";        echo ""; echo "$(strip_prefix "$CHORES")"; }
-            [ -n "$OTHERS" ]    && { echo "### Other";         echo ""; echo "$(strip_prefix "$OTHERS")"; }
+            if [ -n "$HIGHLIGHTS" ]; then
+              printf '%s\n\n' "$HIGHLIGHTS"
+            fi
+            cat changes.md
+            echo
+            echo "### Downloads"
+            echo
+            echo "| Platform | Contains | File |"
+            echo "| --- | --- | --- |"
+            if [ "$BUILD_WINDOWS" = "true" ]; then
+              echo "| Windows 64-bit | Desktop app, CLI | \`Steamless-$VERSION-windows-x64.zip\` |"
+              echo "| Windows 32-bit | Desktop app, CLI | \`Steamless-$VERSION-windows-x86.zip\` |"
+            fi
+            if [ "$BUILD_LINUX" = "true" ]; then
+              echo "| Linux | CLI only | \`Steamless-$VERSION-linux.tar.gz\` |"
+            fi
+            if [ -n "$PREV_TAG" ]; then
+              echo
+              echo "[All changes since $PREV_TAG](https://github.com/$GITHUB_REPOSITORY/compare/$PREV_TAG...$VERSION)"
+            fi
           } > release-notes.md
 
           echo "=== Generated Changelog ==="
@@ -421,11 +415,13 @@ jobs:
             curl --silent --show-error -X DELETE -H "$AUTH" "$API/releases/${EXISTING}"
           fi
 
+          NOTES=$(sed "s#https://github.com/${GITHUB_REPOSITORY}/compare/#https://codeberg.org/${CODEBERG_USER}/${CODEBERG_REPO}/compare/#" release-notes/release-notes.md)
+
           jq -n \
             --arg tag "$VERSION" \
             --arg sha "$COMMIT_SHA" \
             --arg name "Steamless $VERSION" \
-            --arg body "$(cat release-notes/release-notes.md)" \
+            --arg body "$NOTES" \
             --argjson prerelease "$PRERELEASE" \
             '{tag_name: $tag, target_commitish: $sha, name: $name, body: $body, draft: false, prerelease: $prerelease}' \
             > payload.json
