@@ -1,0 +1,58 @@
+[changelog]
+body = """
+{%- macro area(scope) -%}
+{%- if scope in ["ui", "host", "gui", "app"] -%}**Desktop app:** {% elif scope == "cli" -%}**CLI:** {% elif scope in ["plugin", "plugins", "api"] -%}**Plugins:** {% elif scope in ["engine", "unpacker", "unpackers"] -%}**Unpacking:** {% elif scope == "release" -%}**Packaging:** {% endif -%}
+{%- endmacro area -%}
+
+{%- set breaking = commits | filter(attribute="breaking", value=true) -%}
+{#- Non-conventional commits have no `breaking` field, so add them back by hand. -#}
+{%- set unconventional = commits | filter(attribute="conventional", value=false) -%}
+{%- set regular = commits | filter(attribute="breaking", value=false) | concat(with=unconventional) -%}
+{%- set internal = regular | filter(attribute="group", value="<!-- 9 -->Internal") -%}
+
+{%- if breaking | length > 0 %}
+### Breaking changes
+{% for commit in breaking %}
+- {{ self::area(scope=commit.scope | default(value="")) }}{{ commit.message | split(pat="\n") | first | trim | upper_first }}
+{%- if commit.breaking_description and commit.breaking_description != commit.message %}
+  - {{ commit.breaking_description | trim | replace(from="\n", to=" ") | upper_first }}
+{%- endif %}
+{%- endfor %}
+{% endif %}
+
+{%- for group, group_commits in regular | group_by(attribute="group") %}
+{%- if group != "<!-- 9 -->Internal" %}
+### {{ group | striptags | trim }}
+{% for commit in group_commits %}
+- {{ self::area(scope=commit.scope | default(value="")) }}{{ commit.message | split(pat="\n") | first | trim | upper_first }}
+{%- endfor %}
+{% endif %}
+{%- endfor %}
+
+{%- if internal | length > 0 %}
+<details><summary>Internal changes ({{ internal | length }})</summary>
+
+{% for commit in internal -%}
+- {{ commit.raw_message | split(pat="\n") | first | trim }}
+{% endfor %}
+</details>
+{% endif %}
+"""
+trim = false
+
+[git]
+conventional_commits = true
+filter_unconventional = false
+split_commits = false
+protect_breaking_commits = true
+filter_commits = false
+tag_pattern = "v[0-9].*"
+sort_commits = "oldest"
+commit_parsers = [
+  { message = "^chore(\\(.*\\))?: bump version", skip = true },
+  { message = "^feat", group = "<!-- 0 -->New" },
+  { message = "^fix", group = "<!-- 1 -->Fixed" },
+  { message = "^perf", group = "<!-- 2 -->Performance" },
+  { message = "^revert", group = "<!-- 3 -->Reverted" },
+  { message = ".*", group = "<!-- 9 -->Internal" },
+]
