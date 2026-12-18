@@ -38,10 +38,6 @@ namespace Steamless
     using Avalonia.Threading;
     using Host;
 
-    /// <summary>
-    /// Keeps the app to one process per desktop session. A second launch asks the running
-    /// instance to come forward and then exits.
-    /// </summary>
     internal static class SingleInstance
     {
         private const string MutexName = "Steamless-KR.Instance";
@@ -110,9 +106,6 @@ namespace Steamless
                     }
                     catch (Exception ex)
                     {
-                        // A broken pipe must not end the listener, and a pause keeps a
-                        // permanent failure from spinning the thread. Anything unexpected
-                        // is reported once, so a dead listener cannot fail silently.
                         if (ex is not (IOException or UnauthorizedAccessException))
                             SingleInstance.ReportOnce(ex.Message);
 

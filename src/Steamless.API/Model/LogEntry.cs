@@ -27,10 +27,6 @@ namespace Steamless.API.Model
 {
     using Events;
 
-    /// <summary>
-    /// One accepted log line: the severity a renderer colours by, the source, and the message. The
-    /// feed decides which messages become entries.
-    /// </summary>
     public sealed class LogEntry
     {
         private readonly string m_Line;
@@ -41,7 +37,6 @@ namespace Steamless.API.Model
             this.Source = source ?? string.Empty;
             this.Message = message ?? string.Empty;
 
-            // An empty message is spacing, not a line with a dangling source prefix.
             this.m_Line = this.Message.Length == 0 ? string.Empty : $"[{this.Source}] {this.Message}";
         }
 

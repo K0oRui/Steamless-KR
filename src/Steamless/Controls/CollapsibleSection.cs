@@ -33,11 +33,6 @@ namespace Steamless.Controls
     using Avalonia.Controls.Primitives;
     using System;
 
-    /// <summary>
-    /// A section card whose body expands and collapses. The header, chevron, border and height
-    /// measurement live in one template, so a page supplies a title, a subtitle, an icon and the
-    /// content.
-    /// </summary>
     public class CollapsibleSection : ContentControl
     {
         public static readonly StyledProperty<string?> HeaderProperty =
@@ -46,7 +41,6 @@ namespace Steamless.Controls
         public static readonly StyledProperty<string?> DescriptionProperty =
             AvaloniaProperty.Register<CollapsibleSection, string?>(nameof(Description));
 
-        /// <summary>The badge icon. Any control; the template places it inside a rounded square.</summary>
         public static readonly StyledProperty<object?> IconProperty =
             AvaloniaProperty.Register<CollapsibleSection, object?>(nameof(Icon));
 
@@ -100,7 +94,6 @@ namespace Steamless.Controls
         {
             base.OnSizeChanged(e);
 
-            // Text rewraps when the card changes width, so an open section has to be measured again.
             if (this.IsExpanded)
                 this.SetBodyHeight();
         }
@@ -126,9 +119,6 @@ namespace Steamless.Controls
             if (this.m_Body == null || this.m_Presenter == null)
                 return;
 
-            // Measure the presenter against the width it will actually get, so wrapped text is not
-            // clipped by an underestimated height. Before the first layout the body has no width,
-            // and the section's own width is the best available answer.
             var width = this.m_Body.Bounds.Width > 0 ? this.m_Body.Bounds.Width : this.Bounds.Width;
             this.m_Presenter.Measure(new Size(width, double.PositiveInfinity));
 

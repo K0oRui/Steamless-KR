@@ -147,10 +147,6 @@ namespace Steamless.API.Services
             this.m_LogService.AddLogMessage -= this.OnLogMessage;
         }
 
-        /// <summary>
-        /// The sender is the plugin, or null for a host message. A plugin is named by its assembly,
-        /// so a fork shipping under another name reads correctly without a setting.
-        /// </summary>
         private static string SourceOf(object? sender)
         {
             if (sender == null)

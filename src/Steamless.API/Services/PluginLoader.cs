@@ -35,10 +35,6 @@ namespace Steamless.API.Services
     using System.Linq;
     using System.Reflection;
 
-    /// <summary>
-    /// Loads plugin assemblies from a folder. The CLI and the GUI share it, so both see the same
-    /// plugins.
-    /// </summary>
     public static class PluginLoader
     {
         private static readonly Version ApiVersion = SteamlessApiVersionAttribute.ApiVersion;
@@ -65,7 +61,6 @@ namespace Steamless.API.Services
                         name = name.Substring(0, comma);
                     name = name.Replace(".dll", string.Empty);
 
-                    // Satellite resource assemblies are not plugin dependencies.
                     if (name.EndsWith(".resources", StringComparison.OrdinalIgnoreCase))
                         return null;
 
@@ -94,18 +89,13 @@ namespace Steamless.API.Services
 
                 foreach (var dll in Directory.GetFiles(directory, "*.dll"))
                 {
-                    // The API assembly is not a plugin; skip it.
                     if (dll.EndsWith("steamless.api.dll", StringComparison.OrdinalIgnoreCase))
                         continue;
 
                     try
                     {
-                        // Map the image instead of copying it into a byte[] the runtime keeps.
-                        // This locks the plugin DLL for the life of the process, which is fine
-                        // because a second instance exits and plugins need a restart anyway.
                         var asm = Assembly.LoadFrom(Path.GetFullPath(dll));
 
-                        // Dependency assemblies such as iced.dll are not plugins; skip them silently.
                         if (!asm.GetReferencedAssemblies().Any(a => string.Equals(a.Name, "Steamless.API", StringComparison.OrdinalIgnoreCase)))
                             continue;
 

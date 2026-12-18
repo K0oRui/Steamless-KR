@@ -1,15 +1,5 @@
 name: Mirror to Codeberg
 
-# Mirrors every branch and tag from GitHub to Codeberg.
-#
-# Requires:
-#   secrets.CODEBERG_TOKEN  Codeberg access token with write:repository scope
-#   vars.CODEBERG_USER      optional, defaults to K0oRui
-#   vars.CODEBERG_REPO      optional, defaults to Steamless-KR
-#
-# The Codeberg repository must already exist and accept pushes to its default
-# branch. Branch and tag deletions are propagated.
-
 on:
   push:
   delete:

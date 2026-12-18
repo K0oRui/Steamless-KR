@@ -27,10 +27,6 @@
 
 namespace Steamless.API.Model
 {
-    /// <summary>
-    /// The switches a run uses. A run reads them once at the start and nothing observes later
-    /// changes, so a plain value object is enough.
-    /// </summary>
     public class SteamlessOptions
     {
         public bool VerboseOutput { get; set; } = true;
@@ -47,9 +43,6 @@ namespace Steamless.API.Model
 
         public bool RecalculateFileChecksum { get; set; }
 
-        /// <summary>
-        /// Copies the current values so a long run keeps the options it started with.
-        /// </summary>
         public SteamlessOptions Snapshot()
         {
             return (SteamlessOptions)this.MemberwiseClone();

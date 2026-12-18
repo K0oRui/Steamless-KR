@@ -36,11 +36,6 @@ namespace Steamless.Converters
     using System.Collections.Generic;
     using System.Globalization;
 
-    /// <summary>
-    /// Builds the opacity mask for <see cref="Controls.ActionGroupBox"/>: the group border is kept
-    /// everywhere except the top half of the title column and the top half of the action column.
-    /// The two side columns stay at full height so the rounded corners survive the cut.
-    /// </summary>
     public class GroupBoxActionGapConverter : IMultiValueConverter
     {
         public object? Convert(IList<object?> values, Type targetType, object? parameter, CultureInfo culture)

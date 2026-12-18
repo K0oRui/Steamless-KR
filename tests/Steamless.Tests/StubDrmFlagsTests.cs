@@ -2,10 +2,6 @@
 {
     using Steamless.Unpacker.Common;
 
-    /// <summary>
-    /// The code-section bit means encrypted in a 2.0 header and the opposite in a 2.1 or 3.x
-    /// header. Both readings are pinned, so a change to one cannot quietly spread to the other.
-    /// </summary>
     internal static class StubDrmFlagsTests
     {
         public static void A20HeaderSetsTheBitWhenEncrypted()

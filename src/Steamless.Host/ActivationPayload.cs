@@ -35,11 +35,6 @@ namespace Steamless.Host
     using System.Threading;
     using System.Threading.Tasks;
 
-    /// <summary>
-    /// The payload a second launch sends to the running instance. The format is one count and then
-    /// a length plus UTF-8 bytes per argument. The reader caps every value so a local client cannot
-    /// make the app allocate an unbounded block.
-    /// </summary>
     public static class ActivationPayload
     {
         public const int MaxArguments = 4096;

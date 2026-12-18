@@ -30,11 +30,6 @@ namespace Steamless.Controls
     using Avalonia.Media;
     using System;
 
-    /// <summary>
-    /// The Steamless mark, drawn from the path data that used to live in steam.svg. Shipping the
-    /// geometry directly keeps Svg.Controls.Avalonia and its parser out of the release, which is
-    /// about 5 MB of managed assemblies for one logo.
-    /// </summary>
     public class SteamLogo : Control
     {
         private const double RawWidth = 250;

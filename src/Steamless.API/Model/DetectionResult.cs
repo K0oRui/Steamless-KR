@@ -29,10 +29,6 @@ namespace Steamless.API.Model
 {
     using System.Collections.Generic;
 
-    /// <summary>
-    /// What the unpackers see in a file without unpacking it. The CLI prints these values and the
-    /// test corpus reads them, so the fields match the printed lines.
-    /// </summary>
     public sealed class DetectionResult
     {
         private readonly string[] m_ClaimingPlugins;

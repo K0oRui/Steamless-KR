@@ -32,9 +32,10 @@ namespace Steamless.API.Services
     using System.Threading.Tasks;
 
     /// <summary>
-    /// One run of a session: the inputs, the plugin choice and the options the host froze, plus
-    /// cancellation. The work goes to the thread pool, so a host with a UI thread can await it
-    /// without blocking. A run starts once and reports what it did; to go again, create another.
+    /// One run of a session: the inputs, the plugin choice and the options, which the session
+    /// freezes when the run starts, plus cancellation. The work goes to the thread pool, so a host
+    /// with a UI thread can await it without blocking. A run starts once and reports what it did;
+    /// to go again, create another.
     /// </summary>
     public sealed class SessionRun
     {

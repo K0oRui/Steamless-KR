@@ -5,10 +5,6 @@
     using Steamless.API.Services;
     using System.Collections.Generic;
 
-    /// <summary>
-    /// The feed both hosts render: which messages survive, what a line looks like, and how a long
-    /// session is bounded. No host is involved, so the rules are checked where they are written.
-    /// </summary>
     internal static class LogFeedTests
     {
         private sealed class Sender

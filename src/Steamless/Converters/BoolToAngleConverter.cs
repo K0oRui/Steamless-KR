@@ -32,10 +32,6 @@ namespace Steamless.Converters
     using System;
     using System.Globalization;
 
-    /// <summary>
-    /// Turns the section's expanded flag into the chevron angle the motion module defines, so the
-    /// bound chevron and the flyout's chevron cannot disagree.
-    /// </summary>
     public class BoolToAngleConverter : IValueConverter
     {
         public object Convert(object value, Type targetType, object parameter, CultureInfo culture)

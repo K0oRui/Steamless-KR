@@ -92,7 +92,6 @@ namespace Steamless.API.Services
                 if (this.m_Run != null)
                     return null;
 
-                // Freeze the options for the whole run so a mid-run toggle cannot mix settings.
                 run = new SessionRun(this.m_Session, selection, inputs, options.Snapshot());
                 this.m_Run = run;
             }
@@ -103,7 +102,6 @@ namespace Steamless.API.Services
             {
                 var report = await run.StartAsync().ConfigureAwait(false);
 
-                // A multi-file run ends with one total; a single file already has its own line.
                 if (report.Outcomes.Count > 1)
                     this.m_Feed.Add($"Finished: {report.Summary}.", report.Failed > 0 ? LogMessageType.Warning : LogMessageType.Information);
 
@@ -116,8 +114,6 @@ namespace Steamless.API.Services
             }
             catch (Exception ex)
             {
-                // The session guards each plugin; this is the last line of defence so a failed run
-                // cannot take the host down with it.
                 this.m_Feed.Add($"The unpack stopped: {ex.Message}", LogMessageType.Error);
                 return null;
             }

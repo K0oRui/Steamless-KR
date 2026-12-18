@@ -31,10 +31,6 @@ namespace Steamless.Host
     using System.Collections.Generic;
     using System.IO;
 
-    /// <summary>
-    /// Turns raw command-line arguments into queue entries. Arguments that are not an existing file
-    /// or folder are ignored.
-    /// </summary>
     public static class LaunchInputs
     {
         public static (string Path, bool IsFolder)[] Classify(IEnumerable<string>? paths)

@@ -3,10 +3,6 @@
     using System;
     using System.IO;
 
-    /// <summary>
-    /// A throwaway folder for one test. Deleting it on dispose keeps the machine clean even when a
-    /// check fails halfway through.
-    /// </summary>
     internal sealed class TestDirectory : IDisposable
     {
         public TestDirectory()

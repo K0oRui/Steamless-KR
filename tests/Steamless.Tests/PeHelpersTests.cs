@@ -1,10 +1,6 @@
 ﻿namespace Steamless.Tests
 {
     using Steamless.API.PE;
-    /// <summary>
-    /// The pattern scan every variant rule depends on, plus the range check the stub readers use
-    /// before they trust a size or an offset from the file.
-    /// </summary>
     internal static class PeHelpersTests
     {
         public static void FindPatternHandlesWildcards()

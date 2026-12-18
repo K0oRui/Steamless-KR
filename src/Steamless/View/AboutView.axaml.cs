@@ -29,10 +29,6 @@ namespace Steamless.View
 {
     using Avalonia.Controls;
 
-    /// <summary>
-    /// The About page. Its sections expand and collapse, and its scroll edges fade, through the
-    /// shell controls, so this page holds no state of its own.
-    /// </summary>
     public partial class AboutView : UserControl
     {
         public AboutView()
