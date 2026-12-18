@@ -26,6 +26,7 @@
              xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="using:Steamless.Controls"
+             xmlns:presentation="using:Steamless.Presentation"
              xmlns:vm="using:Steamless.ViewModel"
              x:CompileBindings="True"
              x:DataType="vm:MainWindowViewModel">
@@ -58,7 +59,7 @@
                 <TextBlock Text="SteamStub DRM remover" FontSize="12" Foreground="{StaticResource Text2Brush}"
                            HorizontalAlignment="Center" Margin="0,6,0,0" />
 
-                <Grid Width="220" Margin="0,30,0,0">
+                <Grid Width="220" Margin="0,30,0,0" IsVisible="{x:Static presentation:ShellMotion.Enabled}">
                     <ProgressBar Height="3" MinHeight="0" Foreground="{StaticResource AccentBrush}" Background="{StaticResource Surface2Brush}"
                                  IsIndeterminate="True" />
                 </Grid>

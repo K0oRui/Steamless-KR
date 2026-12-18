@@ -31,12 +31,12 @@
              RequestedThemeVariant="Dark"
              x:Class="Steamless.App">
     <Application.Resources>
-        <SolidColorBrush x:Key="BgBrush" Color="#1E1E1E" />
-        <SolidColorBrush x:Key="Surface1Brush" Color="#2D2D2D" />
-        <SolidColorBrush x:Key="Surface2Brush" Color="#3C3C3C" />
-        <SolidColorBrush x:Key="Surface3Brush" Color="#505050" />
-        <SolidColorBrush x:Key="Border1Brush" Color="#5E5E5E" />
-        <SolidColorBrush x:Key="Border2Brush" Color="#484848" />
+        <SolidColorBrush x:Key="BgBrush" Color="#1D1A24" />
+        <SolidColorBrush x:Key="Surface1Brush" Color="#2B2735" />
+        <SolidColorBrush x:Key="Surface2Brush" Color="#3A3546" />
+        <SolidColorBrush x:Key="Surface3Brush" Color="#4E485C" />
+        <SolidColorBrush x:Key="Border1Brush" Color="#5C566B" />
+        <SolidColorBrush x:Key="Border2Brush" Color="#464053" />
         <SolidColorBrush x:Key="Text1Brush" Color="#E1E1E1" />
         <SolidColorBrush x:Key="Text2Brush" Color="#D7D7D7" />
         <SolidColorBrush x:Key="Text3Brush" Color="#232323" />
@@ -45,7 +45,23 @@
         <SolidColorBrush x:Key="IconBrush" Color="#A9B0BD" />
         <SolidColorBrush x:Key="CaptionMutedBrush" Color="#B4B4BE" />
 
+        <LinearGradientBrush x:Key="WindowFadeBrush" StartPoint="50%,0%" EndPoint="50%,100%">
+            <GradientStop Color="#3A266E" Offset="0" />
+            <GradientStop Color="#2F2058" Offset="0.14" />
+            <GradientStop Color="#231C36" Offset="0.3" />
+            <GradientStop Color="#1D1A24" Offset="0.5" />
+            <GradientStop Color="#1D1A24" Offset="1" />
+        </LinearGradientBrush>
 
+        <SolidColorBrush x:Key="PanelBrush" Color="#0AFFFFFF" />
+        <SolidColorBrush x:Key="FieldBrush" Color="#33000000" />
+        <SolidColorBrush x:Key="RaisedBrush" Color="#1AFFFFFF" />
+        <SolidColorBrush x:Key="RaisedHoverBrush" Color="#2EFFFFFF" />
+        <SolidColorBrush x:Key="RaisedPressedBrush" Color="#3DFFFFFF" />
+        <SolidColorBrush x:Key="HairlineBrush" Color="#24FFFFFF" />
+
+        <SolidColorBrush x:Key="MenuBrush" Color="#2B2735" />
+        <SolidColorBrush x:Key="MenuBorderBrush" Color="#33FFFFFF" />
 
         <converters:BoolToAngleConverter x:Key="BoolToAngleConverter" />
         <converters:GroupBoxActionGapConverter x:Key="GroupBoxActionGapConverter" />
@@ -126,6 +142,7 @@
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Padding" Value="16,0" />
             <Setter Property="Height" Value="52" />
+            <Setter Property="CornerRadius" Value="9" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="HorizontalAlignment" Value="Stretch" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -162,13 +179,11 @@
 
                         <StackPanel>
                             <ToggleButton Name="PART_Header" Theme="{StaticResource SectionHeader}"
+                                          AutomationProperties.Name="{TemplateBinding Header}"
+                                          AutomationProperties.HelpText="{TemplateBinding Description}"
                                           IsChecked="{TemplateBinding IsExpanded, Mode=TwoWay}">
-                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-                                    <Border Width="28" Height="28" CornerRadius="8" Background="{StaticResource Surface2Brush}"
-                                            VerticalAlignment="Center">
-                                        <ContentPresenter Content="{TemplateBinding Icon}"
-                                                          HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                    </Border>
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                                    <ContentPresenter Content="{TemplateBinding Icon}" VerticalAlignment="Center" />
                                     <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
                                         <TextBlock Text="{TemplateBinding Header}" FontSize="13"
                                                    Foreground="{StaticResource Text1Brush}" />
@@ -205,9 +220,9 @@
         </ControlTheme>
 
         <ControlTheme x:Key="{x:Type controls:ActionGroupBox}" TargetType="controls:ActionGroupBox">
-            <Setter Property="Background" Value="#662D2D2D" />
+            <Setter Property="Background" Value="{StaticResource PanelBrush}" />
             <Setter Property="Foreground" Value="{StaticResource Text1Brush}" />
-            <Setter Property="BorderBrush" Value="{StaticResource Border2Brush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource HairlineBrush}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="8" />
             <Setter Property="Template">
@@ -269,10 +284,17 @@
 
     <Application.Styles>
         <shadui:ShadTheme />
-        <!--
-            ShadUI paints the wide thumb with the theme border colour, which nearly vanishes on
-            the window. Use the muted icon grey while the bar is expanded instead.
-        -->
+        <Style Selector=":is(Button), ListBoxItem">
+            <Setter Property="FocusAdorner">
+                <FocusAdornerTemplate>
+                    <Border x:CompileBindings="True" BorderBrush="{StaticResource AccentBrush}" BorderThickness="2"
+                            CornerRadius="{Binding $self.(AdornerLayer.AdornedElement).(TemplatedControl.CornerRadius)}" />
+                </FocusAdornerTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="CheckBox">
+            <Setter Property="FocusAdorner" Value="{x:Null}" />
+        </Style>
         <Style Selector="ScrollBar[AllowAutoHide=True] Border#ThumbBarVertical">
             <Setter Property="Background" Value="#99A9B0BD" />
         </Style>
@@ -306,7 +328,7 @@
             <Setter Property="Foreground" Value="{StaticResource Text1Brush}" />
             <Setter Property="HorizontalContentAlignment" Value="Center" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
-            <Setter Property="shadui:ButtonAssist.HoverBackground" Value="#4D505050" />
+            <Setter Property="shadui:ButtonAssist.HoverBackground" Value="#4D4E485C" />
         </Style>
         <Style Selector="Button.caption.muted">
             <Setter Property="Foreground" Value="{StaticResource CaptionMutedBrush}" />
@@ -318,20 +340,27 @@
             <Setter Property="Foreground" Value="White" />
         </Style>
         <Style Selector=":is(GroupBox)">
-            <Setter Property="Background" Value="#662D2D2D" />
+            <Setter Property="Background" Value="{StaticResource PanelBrush}" />
             <Setter Property="Foreground" Value="{StaticResource Text1Brush}" />
             <Setter Property="CornerRadius" Value="8" />
-            <Setter Property="BorderBrush" Value="{StaticResource Border2Brush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource HairlineBrush}" />
         </Style>
         <Style Selector="TextBox">
-            <Setter Property="Background" Value="#593C3C3C" />
+            <Setter Property="Background" Value="{StaticResource FieldBrush}" />
             <Setter Property="Foreground" Value="{StaticResource Text1Brush}" />
-            <Setter Property="BorderBrush" Value="{StaticResource Border2Brush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource HairlineBrush}" />
             <Setter Property="CornerRadius" Value="5" />
             <Setter Property="Padding" Value="12,6" />
         </Style>
+        <!--
+            ShadUI's template ignores PlaceholderForeground and pins its placeholder at half opacity,
+            which no style can override. White at half opacity is what clears 4.5:1 on the field.
+        -->
+        <Style Selector="TextBox /template/ TextBlock#Watermark">
+            <Setter Property="Foreground" Value="White" />
+        </Style>
         <Style Selector="ToolTip">
-            <Setter Property="Background" Value="#F23C3C3C" />
+            <Setter Property="Background" Value="#F23A3546" />
             <Setter Property="Foreground" Value="{StaticResource Text1Brush}" />
             <Setter Property="BorderBrush" Value="{StaticResource Border1Brush}" />
             <Setter Property="BorderThickness" Value="1" />

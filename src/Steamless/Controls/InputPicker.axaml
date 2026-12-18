@@ -14,20 +14,20 @@
             <Setter Property="CornerRadius" Value="4" />
             <Setter Property="Foreground" Value="{StaticResource Text1Brush}" />
             <Setter Property="FontSize" Value="12" />
-            <Setter Property="shadui:ButtonAssist.HoverBackground" Value="{StaticResource Surface2Brush}" />
+            <Setter Property="shadui:ButtonAssist.HoverBackground" Value="{StaticResource RaisedBrush}" />
         </Style>
     </UserControl.Styles>
     <StackPanel Spacing="2">
-        <Button Classes="browseItem" Click="File_Click" AutomationProperties.Name="Select File...">
+        <Button Classes="browseItem" Click="File_Click" AutomationProperties.Name="Select File…">
             <StackPanel Orientation="Horizontal" Spacing="8">
                 <controls:LucideIcon Kind="File" Size="18" StrokeWidth="2" Foreground="{StaticResource IconBrush}" />
-                <TextBlock Text="Select File..." />
+                <TextBlock Text="Select File…" />
             </StackPanel>
         </Button>
-        <Button Classes="browseItem" Click="Folder_Click" AutomationProperties.Name="Select Folder...">
+        <Button Classes="browseItem" Click="Folder_Click" AutomationProperties.Name="Select Folder…">
             <StackPanel Orientation="Horizontal" Spacing="8">
                 <controls:LucideIcon Kind="Folder" Size="18" StrokeWidth="2" Foreground="{StaticResource IconBrush}" />
-                <TextBlock Text="Select Folder..." />
+                <TextBlock Text="Select Folder…" />
             </StackPanel>
         </Button>
     </StackPanel>

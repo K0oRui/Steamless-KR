@@ -43,11 +43,6 @@ namespace Steamless.Controls
     using System.Reflection;
     using System.Runtime.InteropServices;
 
-    /// <summary>
-    /// The fade and lift a flyout plays when it opens and closes, including the chevron in the
-    /// button that opened it. A page attaches it to the button and keeps no flyout state in its
-    /// code-behind.
-    /// </summary>
     /// <remarks>
     /// A popup hides without animating, so every close is cancelled once, played as a fade, then
     /// hidden for real. That covers the button, an outside click and a pick, so all three end the
@@ -60,14 +55,13 @@ namespace Steamless.Controls
         public static readonly AttachedProperty<bool> IsEnabledProperty =
             AvaloniaProperty.RegisterAttached<Control, bool>("IsEnabled", typeof(FlyoutMotion));
 
-        /// <summary>The chevron to turn over when the flyout opens and closes.</summary>
         public static readonly AttachedProperty<ChevronIcon?> ChevronProperty =
             AvaloniaProperty.RegisterAttached<Control, ChevronIcon?>("Chevron", typeof(FlyoutMotion));
 
         private static readonly AttachedProperty<FlyoutState?> StateProperty =
             AvaloniaProperty.RegisterAttached<Control, FlyoutState?>("State", typeof(FlyoutMotion));
 
-        private static readonly IBrush PopupBackground = new SolidColorBrush(Color.Parse("#1E1E1E"));
+        private const double MenuLift = 0.06;
 
         private static bool s_OverlayWarningSent;
 
@@ -150,9 +144,6 @@ namespace Steamless.Controls
             return control.GetValue(ChevronProperty);
         }
 
-        /// <summary>
-        /// Asks the flyout to close. The close is animated, then hidden once the fade finishes.
-        /// </summary>
         public static void Close(Control control)
         {
             var state = control.GetValue(StateProperty);
@@ -214,14 +205,11 @@ namespace Steamless.Controls
         [DllImport("gdi32.dll")]
         private static extern bool DeleteObject(IntPtr obj);
 
-        /// <summary>
-        /// Per-button flyout state. The popup's content is kept so the close can play before the
-        /// popup goes away.
-        /// </summary>
         private sealed class FlyoutState
         {
             private readonly Button m_Button;
             private Control? m_Presenter;
+            private LinearGradientBrush? m_Fade;
 
             public FlyoutState(Button button, Flyout flyout)
             {
@@ -250,10 +238,6 @@ namespace Steamless.Controls
                 this.AllowClose = false;
             }
 
-            /// <summary>
-            /// Points the button's chevron the way the flyout is going. The angle is set, not
-            /// advanced, so an interrupted close cannot leave it upside down.
-            /// </summary>
             public void SetChevron(bool open)
             {
                 var chevron = this.m_Button.GetValue(ChevronProperty);
@@ -266,17 +250,13 @@ namespace Steamless.Controls
                 this.CancelTimer();
                 this.SetChevron(true);
 
-                // Render inside the window when its popup overlay layer is available. That
-                // keeps the rounded corners antialiased and lets the panel fade as one surface.
                 this.Flyout.Popup.ShouldUseOverlayLayer = FlyoutMotion.EnableOverlay(this.m_Button);
 
                 if (this.Surface == null)
                     return;
 
-                // The popup has no width of its own; the button is the only thing to match.
                 this.Surface.Width = this.m_Button.Bounds.Width;
 
-                // The presenter owns the panel background, so it has to fade as one piece.
                 this.EnsurePresenter();
 
                 if (this.m_Presenter != null)
@@ -301,6 +281,8 @@ namespace Steamless.Controls
 
                 Dispatcher.UIThread.Post(() =>
                 {
+                    this.PaintWindowFadeSlice();
+
                     if (this.m_Presenter == null)
                         return;
 
@@ -313,9 +295,7 @@ namespace Steamless.Controls
 
             public void OnClosing(object? sender, CancelEventArgs e)
             {
-                // A window that is going away must not wait for a fade.
-                var topLevel = TopLevel.GetTopLevel(this.m_Button);
-                if (this.AllowClose || this.Surface == null || (topLevel is Window window && !window.IsActive))
+                if (this.AllowClose || this.Surface == null || this.OwnerWindowLostFocus())
                     return;
 
                 e.Cancel = true;
@@ -380,6 +360,64 @@ namespace Steamless.Controls
                 this.m_Presenter.RenderTransformOrigin = new RelativePoint(0.5, 0, RelativeUnit.Relative);
             }
 
+            private bool OwnerWindowLostFocus()
+            {
+                return TopLevel.GetTopLevel(this.m_Button) is Window window && !window.IsActive;
+            }
+
+            private void PaintWindowFadeSlice()
+            {
+                if (this.Surface is not Border surface || surface.Bounds.Height <= 0)
+                    return;
+
+                if (TopLevel.GetTopLevel(this.m_Button) is not TopLevel window || window.Bounds.Height <= 0)
+                    return;
+
+                if (TopLevel.GetTopLevel(surface) is not TopLevel host)
+                    return;
+
+                this.m_Fade ??= CreateMenuFade();
+                if (this.m_Fade == null)
+                    return;
+
+                var top = LayoutTopWithin(surface, host);
+
+                if (!ReferenceEquals(host, window))
+                    top += (host.PointToScreen(default).Y - window.PointToScreen(default).Y) / window.RenderScaling;
+
+                this.m_Fade.StartPoint = new RelativePoint(0, -top, RelativeUnit.Absolute);
+                this.m_Fade.EndPoint = new RelativePoint(0, window.Bounds.Height - top, RelativeUnit.Absolute);
+                surface.Background = this.m_Fade;
+            }
+
+            private static double LayoutTopWithin(Visual visual, Visual ancestor)
+            {
+                var top = 0.0;
+                for (Visual? current = visual; current != null && !ReferenceEquals(current, ancestor); current = current.GetVisualParent())
+                    top += current.Bounds.Y;
+
+                return top;
+            }
+
+            private static LinearGradientBrush? CreateMenuFade()
+            {
+                if (Application.Current?.TryGetResource("WindowFadeBrush", null, out var resource) != true
+                    || resource is not LinearGradientBrush fade)
+                    return null;
+
+                var brush = new LinearGradientBrush();
+                foreach (var stop in fade.GradientStops)
+                    brush.GradientStops.Add(new GradientStop(Lift(stop.Color), stop.Offset));
+
+                return brush;
+            }
+
+            private static Color Lift(Color color)
+            {
+                static byte Mix(byte channel) => (byte)Math.Round(channel + ((255 - channel) * MenuLift));
+                return Color.FromRgb(Mix(color.R), Mix(color.G), Mix(color.B));
+            }
+
             /// <summary>
             /// A native popup window has no per-pixel alpha under software rendering, so the
             /// rounded panel corners would show the window's black background. Clip the window
@@ -396,8 +434,8 @@ namespace Steamless.Controls
 
                 // The popup root's default background is white, and a transparent software surface
                 // shows black. Use the shell's base colour so a fade starts from neither.
-                if (top is PopupRoot popupRoot)
-                    popupRoot.Background = PopupBackground;
+                if (top is PopupRoot popupRoot && Application.Current?.TryGetResource("BgBrush", null, out var background) == true)
+                    popupRoot.Background = background as IBrush;
 
                 var handle = top.TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
                 if (handle == IntPtr.Zero || !GetClientRect(handle, out var rect))

@@ -31,6 +31,7 @@ namespace Steamless.View
     using Avalonia.Platform.Storage;
     using Avalonia.Threading;
     using Avalonia.VisualTree;
+    using Steamless.Controls;
     using Steamless.Presentation;
     using Steamless.ViewModel;
     using System;
@@ -46,12 +47,7 @@ namespace Steamless.View
 
             this.ContentRoot.AddHandler(PointerPressedEvent, this.OnContentRootEdgeTunnel, RoutingStrategies.Tunnel);
 
-            // ShadUI widens the thumb only while the pointer is inside the scroller. A thumb
-            // drag captures the pointer and leaves the scroller, which narrows the bar under the
-            // finger; pin the wide state for as long as the thumb is held.
-            this.AddHandler(PointerPressedEvent, this.OnScrollBarThumbPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
-            this.AddHandler(PointerReleasedEvent, this.OnScrollBarThumbReleased, RoutingStrategies.Tunnel, handledEventsToo: true);
-            this.AddHandler(PointerCaptureLostEvent, this.OnScrollBarCaptureLost, RoutingStrategies.Bubble, handledEventsToo: true);
+            ScrollBarDragPin.Attach(this);
 
             this.DataContext = App.ViewModel;
             App.ViewModel.PropertyChanged += this.OnViewModelPropertyChanged;
@@ -59,79 +55,43 @@ namespace Steamless.View
             this.UpdateWindowStateVisuals();
             this.Opened += this.OnWindowOpened;
 
-            // A fast start can reach the main state before this window subscribes.
             if (App.ViewModel.ShowMainView)
                 this.CreateMainView();
         }
 
-        private ScrollBar? m_PinnedScrollBar;
-
-        private void OnScrollBarThumbPressed(object? sender, PointerPressedEventArgs e)
-        {
-            if ((e.Source as Visual)?.FindAncestorOfType<Thumb>(true) is not { } thumb)
-                return;
-
-            var bar = thumb.FindAncestorOfType<ScrollBar>(true);
-            if (bar == null || bar == this.m_PinnedScrollBar)
-                return;
-
-            this.ReleasePinnedScrollBar();
-            this.m_PinnedScrollBar = bar;
-            bar.SetValue(ScrollBar.AllowAutoHideProperty, true);
-        }
-
-        private void OnScrollBarThumbReleased(object? sender, PointerReleasedEventArgs e)
-        {
-            this.ReleasePinnedScrollBar();
-        }
-
-        private void OnScrollBarCaptureLost(object? sender, PointerCaptureLostEventArgs e)
-        {
-            this.ReleasePinnedScrollBar();
-        }
-
-        private void ReleasePinnedScrollBar()
-        {
-            if (this.m_PinnedScrollBar is { } bar)
-            {
-                bar.ClearValue(ScrollBar.AllowAutoHideProperty);
-                this.m_PinnedScrollBar = null;
-            }
-        }
+        private bool m_SystemBorder;
+        private bool m_WaitingForRun;
+        private bool m_RunWaitOver;
 
         private void OnWindowOpened(object? sender, EventArgs e)
         {
-            // Build behind the splash, after the first frame, instead of during its fade.
             Dispatcher.UIThread.Post(this.CreateMainView, DispatcherPriority.Background);
         }
 
-        /// <summary>
-        /// The main view is built once the splash is up. Building it at startup made the first
-        /// window wait for a full visual tree that the splash was covering anyway.
-        /// </summary>
         private void CreateMainView()
         {
             this.MainHost.Content ??= new MainView();
         }
 
-        /// <summary>
-        /// The About page is built on first use. Most runs never open it, so parsing and laying out
-        /// that view at startup would be wasted work. The host fades in either way.
-        /// </summary>
         private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
         {
-            if (e.PropertyName == nameof(MainWindowViewModel.ShowSplashView))
+            switch (e.PropertyName)
             {
-                if (!App.ViewModel.ShowSplashView)
-                    this.RemoveSplashWhenFaded();
-                return;
+                case nameof(MainWindowViewModel.ShowSplashView):
+                    if (!App.ViewModel.ShowSplashView)
+                        this.RemoveSplashWhenFaded();
+                    break;
+
+                case nameof(MainWindowViewModel.ShowAboutViewPanel):
+                    if (App.ViewModel.ShowAboutViewPanel)
+                        this.CreateAboutView();
+                    break;
             }
+        }
 
-            if (e.PropertyName != nameof(MainWindowViewModel.ShowAboutViewPanel))
-                return;
-
-            if (App.ViewModel.ShowAboutViewPanel && this.AboutHost.Content == null)
-                this.AboutHost.Content = new AboutView();
+        private void CreateAboutView()
+        {
+            this.AboutHost.Content ??= new AboutView();
         }
 
         /// <summary>
@@ -174,7 +134,6 @@ namespace Steamless.View
             // transparent until that frame has been painted.
             DispatcherTimer.RunOnce(() => this.Opacity = 1, TimeSpan.FromMilliseconds(60));
 
-            // These window attributes are Windows-only; the GUI also builds and runs on Linux.
             if (!OperatingSystem.IsWindows())
                 return;
 
@@ -182,14 +141,20 @@ namespace Steamless.View
             if (handle == IntPtr.Zero)
                 return;
 
-            // Windows 11 draws a 1px frame around every window. Remove it and let the
-            // app-drawn rounded corners define the shape.
-            var noBorder = unchecked((int)0xFFFFFFFE);
-            _ = DwmSetWindowAttribute(handle, 34, ref noBorder, sizeof(int));
+            var round = DwmCornerRound;
+            _ = DwmSetWindowAttribute(handle, DwmWindowCornerPreference, ref round, sizeof(int));
 
-            var round = 2;
-            _ = DwmSetWindowAttribute(handle, 33, ref round, sizeof(int));
+            // Windows 11 clips the corners and draws the outline on that same curve. A second,
+            // app-drawn outline never lines up with it, so only tint the system one (0x00BBGGRR)
+            // and drop ours. Windows 10 refuses the attribute and keeps the app border.
+            var borderColor = 0x006B4A55;
+            this.m_SystemBorder = DwmSetWindowAttribute(handle, DwmBorderColor, ref borderColor, sizeof(int)) == 0;
+            this.UpdateWindowStateVisuals();
         }
+
+        private const int DwmWindowCornerPreference = 33;
+        private const int DwmBorderColor = 34;
+        private const int DwmCornerRound = 2;
 
         [DllImport("dwmapi.dll")]
         private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
@@ -199,7 +164,7 @@ namespace Steamless.View
             var maximized = this.WindowState is WindowState.Maximized or WindowState.FullScreen;
 
             if (this.ContentRoot != null)
-                this.ContentRoot.CornerRadius = maximized ? default : new CornerRadius(8);
+                this.ContentRoot.BorderThickness = maximized || this.m_SystemBorder ? default : new Thickness(1);
 
             if (this.TitleBar != null)
                 this.TitleBar.Margin = maximized ? new Thickness(16, 0, 16, 0) : default;
@@ -213,10 +178,6 @@ namespace Steamless.View
 
         private const double ResizeBorderDips = 5;
 
-        /// <summary>
-        /// The right edge gets a narrower band: the page scroll bar runs along it, and only the
-        /// outer few pixels can go to resizing without taking the bar's own presses.
-        /// </summary>
         private const double EastResizeBorder = 3;
 
         private static readonly Cursor WestEastCursor = new Cursor(StandardCursorType.SizeWestEast);
@@ -229,8 +190,6 @@ namespace Steamless.View
             if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
                 return;
 
-            // The window keeps its client area inside the frame, so the frame hands out no resize
-            // border and the app has to start the drag from the edge band itself.
             var edge = this.GetResizeEdge(e.GetPosition(this));
             if (edge != null)
             {
@@ -394,9 +353,31 @@ namespace Steamless.View
         protected override void OnClosing(WindowClosingEventArgs e)
         {
             if (this.DataContext is MainWindowViewModel vm)
+            {
+                if (vm.IsUnpacking && !this.m_RunWaitOver)
+                {
+                    e.Cancel = true;
+                    if (!this.m_WaitingForRun)
+                        this.CloseWhenRunStops(vm);
+                    return;
+                }
+
                 vm.Shutdown();
+            }
 
             base.OnClosing(e);
+        }
+
+        /// <summary>
+        /// A plugin writes its output through a temp file, so the window waits for the file in
+        /// hand to finish before it closes, or gives up after ten seconds.
+        /// </summary>
+        private async void CloseWhenRunStops(MainWindowViewModel vm)
+        {
+            this.m_WaitingForRun = true;
+            await vm.StopRunAsync(TimeSpan.FromSeconds(10));
+            this.m_RunWaitOver = true;
+            this.Close();
         }
     }
 }
