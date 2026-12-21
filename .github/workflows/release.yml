@@ -415,7 +415,7 @@ jobs:
             curl --silent --show-error -X DELETE -H "$AUTH" "$API/releases/${EXISTING}"
           fi
 
-          NOTES=$(sed "s#https://github.com/${GITHUB_REPOSITORY}/compare/#https://codeberg.org/${CODEBERG_USER}/${CODEBERG_REPO}/compare/#" release-notes/release-notes.md)
+          NOTES=$(sed "s#https://github.com/${GITHUB_REPOSITORY}/#https://codeberg.org/${CODEBERG_USER}/${CODEBERG_REPO}/#g" release-notes/release-notes.md)
 
           jq -n \
             --arg tag "$VERSION" \

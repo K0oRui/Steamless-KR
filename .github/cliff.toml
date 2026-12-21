@@ -4,6 +4,8 @@ body = """
 {%- if scope in ["ui", "host", "gui", "app"] -%}**Desktop app:** {% elif scope == "cli" -%}**CLI:** {% elif scope in ["plugin", "plugins", "api"] -%}**Plugins:** {% elif scope in ["engine", "unpacker", "unpackers"] -%}**Unpacking:** {% elif scope == "release" -%}**Packaging:** {% endif -%}
 {%- endmacro area -%}
 
+{%- macro repo() -%}{{ get_env(name="GITHUB_REPOSITORY", default="K0oRui/Steamless-KR") }}{%- endmacro repo -%}
+
 {%- set breaking = commits | filter(attribute="breaking", value=true) -%}
 {#- Non-conventional commits have no `breaking` field, so add them back by hand. -#}
 {%- set unconventional = commits | filter(attribute="conventional", value=false) -%}
@@ -13,7 +15,7 @@ body = """
 {%- if breaking | length > 0 %}
 ### Breaking changes
 {% for commit in breaking %}
-- {{ self::area(scope=commit.scope | default(value="")) }}{{ commit.message | split(pat="\n") | first | trim | upper_first }}
+- {{ self::area(scope=commit.scope | default(value="")) }}{{ commit.message | split(pat="\n") | first | trim | upper_first }} ([{{ commit.id | truncate(length=7, end="") }}](https://github.com/{{ self::repo() }}/commit/{{ commit.id }}))
 {%- if commit.breaking_description and commit.breaking_description != commit.message %}
   - {{ commit.breaking_description | trim | replace(from="\n", to=" ") | upper_first }}
 {%- endif %}
@@ -24,7 +26,7 @@ body = """
 {%- if group != "<!-- 9 -->Internal" %}
 ### {{ group | striptags | trim }}
 {% for commit in group_commits %}
-- {{ self::area(scope=commit.scope | default(value="")) }}{{ commit.message | split(pat="\n") | first | trim | upper_first }}
+- {{ self::area(scope=commit.scope | default(value="")) }}{{ commit.message | split(pat="\n") | first | trim | upper_first }} ([{{ commit.id | truncate(length=7, end="") }}](https://github.com/{{ self::repo() }}/commit/{{ commit.id }}))
 {%- endfor %}
 {% endif %}
 {%- endfor %}
@@ -33,7 +35,7 @@ body = """
 <details><summary>Internal changes ({{ internal | length }})</summary>
 
 {% for commit in internal -%}
-- {{ commit.raw_message | split(pat="\n") | first | trim }}
+- {{ commit.raw_message | split(pat="\n") | first | trim }} ([{{ commit.id | truncate(length=7, end="") }}](https://github.com/{{ self::repo() }}/commit/{{ commit.id }}))
 {% endfor %}
 </details>
 {% endif %}
