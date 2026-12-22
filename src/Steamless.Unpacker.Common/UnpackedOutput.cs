@@ -41,7 +41,6 @@ namespace Steamless.Unpacker.Common
 
         public static bool Write(
             PeImage file,
-            BindSection bindSection,
             uint entryPoint,
             SteamlessOptions options,
             LoggingService logService)
@@ -51,9 +50,6 @@ namespace Steamless.Unpacker.Common
 
             file.RebuildSections(!options.DontRealignSections);
             file.AddressOfEntryPoint = entryPoint;
-
-            if (bindSection != null && bindSection.Removed)
-                file.RepairHeaderPointers(bindSection.VirtualAddress, bindSection.VirtualSize, logService);
 
             var path = UnpackedOutput.PathFor(file);
             if (!file.Save(path, options.RecalculateFileChecksum, realignSections: !options.DontRealignSections))

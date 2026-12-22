@@ -109,7 +109,7 @@ namespace Steamless.Unpacker.Common
                 ? "Write the unpacked file and update its checksum."
                 : "Write the unpacked file.");
 
-            if (!UnpackedOutput.Write(run.File, run.Bind, this.GetEntryPoint(run), options, this.LoggingService))
+            if (!UnpackedOutput.Write(run.File, this.GetEntryPoint(run), options, this.LoggingService))
                 return false;
 
             return true;

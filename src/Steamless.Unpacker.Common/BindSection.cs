@@ -63,9 +63,10 @@ namespace Steamless.Unpacker.Common
         }
 
         /// <summary>
-        /// Removes the section unless the user asked to keep it or other sections follow it, since
-        /// Windows rejects an image with a hole between sections. Returns false only when a present
-        /// section cannot be removed, which the caller reports as a failed unpack.
+        /// Removes the section unless the user asked to keep it or the file would not run without it:
+        /// Windows rejects an image with a hole between sections, and a game whose only complete import
+        /// table is in `.bind` can't start. Returns false only when a present section cannot be
+        /// removed, which the caller reports as a failed unpack.
         /// </summary>
         public bool Remove(PeImage file, SteamlessOptions options, LoggingService logService)
         {
@@ -82,6 +83,18 @@ namespace Steamless.Unpacker.Common
             {
                 logService.OnAddLogMessage(null, new LogMessageEventArgs(" --> .bind section kept: sections follow it, so removing it would leave a gap in the image.", LogMessageType.Debug));
                 return true;
+            }
+
+            if (OriginalImportTable.IsInside(file, this))
+            {
+                if (!OriginalImportTable.TryFind(file, this, out var importTable))
+                {
+                    logService.OnAddLogMessage(null, new LogMessageEventArgs(" --> .bind section kept: it holds the import table, and the original table was not found.", LogMessageType.Warning));
+                    return true;
+                }
+
+                file.ImportTable = importTable;
+                logService.OnAddLogMessage(null, new LogMessageEventArgs($" --> Import table now points to RVA 0x{importTable.VirtualAddress:X8}", LogMessageType.Debug));
             }
 
             file.RemoveSection(this.Section);

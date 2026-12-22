@@ -222,6 +222,8 @@ namespace Steamless.API.PE
                 : BitConverter.ToUInt32(data, offset);
         }
 
+        public IReadOnlyList<PeSection> Sections => this.m_Sections;
+
         public bool HasSection(string name)
         {
             return this.FindSection(name) != null;
@@ -466,6 +468,8 @@ namespace Steamless.API.PE
         /// <summary>
         /// Repoints the import table when it lived inside a removed `.bind` section. The
         /// certificate table, a file offset into the overlay, is moved by <see cref="Save"/>.
+        /// This takes the first table in `.rdata`, which can be an outdated one. The bundled unpackers
+        /// match the table against the copy in `.bind` instead; this stays for other plugins.
         /// </summary>
         public void RepairHeaderPointers(ulong removedVa, ulong removedSize, LoggingService logService)
         {

@@ -43,6 +43,8 @@
                 ("Code section AES rejects a partial block", AesHelperTests.DecryptRejectsAMisalignedSource),
                 ("Code section decrypt puts the stolen block back in front", CodeSectionDecryptorTests.DecryptsTheSection),
                 ("The 2.1 decrypt leaves the bytes after the encrypted data alone", CodeSectionDecryptorTests.TheV21FlowKeepsTheBytesAfterTheEncryptedData),
+                ("The full import table is chosen over an outdated one", OriginalImportTableTests.TheFullTableIsChosenOverAnOutdatedOne),
+                (".bind is kept when the original import table is missing", OriginalImportTableTests.BindIsKeptWhenTheOriginalTableIsMissing),
                 ("The 3.x flow accepts a code section without data", CodeSectionDecryptorTests.TheV3FlowAcceptsACodeSectionWithoutData),
                 ("The 3.x flow reports a missing code section", CodeSectionDecryptorTests.TheV3FlowReportsAMissingCodeSection),
                 ("Folder input finds upper-case executables", UnpackSessionTests.FolderInputFindsUpperCaseExecutables),
