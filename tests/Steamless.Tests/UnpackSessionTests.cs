@@ -3,6 +3,7 @@
     using System.Threading;
     using Steamless.API.Model;
     using Steamless.API.Services;
+    using Steamless.Unpacker.Common;
 
     internal static class UnpackSessionTests
     {
@@ -13,7 +14,8 @@
             var sample = PeBuilder.Build(false, null, PeBuilder.Sections);
             dir.Write("GAME.EXE", sample);
             dir.Write("other.exe", sample);
-            dir.Write("other.exe.unpacked.exe", sample);
+            dir.Write("other.unpacked.exe", sample);
+            dir.Write("older.exe.unpacked.exe", sample);
             dir.Write("notes.txt", new byte[] { 1, 2, 3 });
 
             using var session = UnpackSession.Load(dir.PathFor("plugins"), new LoggingService());
@@ -26,6 +28,15 @@
                 Assert.False(outcome.Path.EndsWith(".unpacked.exe", System.StringComparison.OrdinalIgnoreCase), "a previous output was offered as input");
                 Assert.Equal(UnpackStatus.Skipped, outcome.Status, "status without a plugin");
             }
+        }
+
+        public static void TheOutputKeepsTheInputExtension()
+        {
+            Assert.Equal("Game.unpacked.exe", UnpackedOutput.PathFor("Game.exe"), "an .exe");
+            Assert.Equal("GAME.unpacked.EXE", UnpackedOutput.PathFor("GAME.EXE"), "an upper-case .EXE");
+            Assert.Equal("Game.unpacked.bin", UnpackedOutput.PathFor("Game.bin"), "another extension");
+            Assert.Equal("Game.unpacked", UnpackedOutput.PathFor("Game"), "no extension");
+            Assert.Equal("Game.exe.d/tool.unpacked", UnpackedOutput.PathFor("Game.exe.d/tool"), "a folder with .exe in its name");
         }
 
         public static void ReportCountsEveryOutcome()

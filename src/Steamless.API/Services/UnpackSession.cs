@@ -37,7 +37,7 @@ namespace Steamless.API.Services
 
     public sealed class UnpackSession : IDisposable
     {
-        /// <summary>What an unpacker appends to the input path to name its output.</summary>
+        /// <summary>How the name of an unpacked .exe ends. A folder run skips these.</summary>
         public const string OutputSuffix = ".unpacked.exe";
 
         private static readonly StringComparer PathComparer = OperatingSystem.IsWindows()

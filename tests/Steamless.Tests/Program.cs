@@ -48,6 +48,7 @@
                 ("The 3.x flow accepts a code section without data", CodeSectionDecryptorTests.TheV3FlowAcceptsACodeSectionWithoutData),
                 ("The 3.x flow reports a missing code section", CodeSectionDecryptorTests.TheV3FlowReportsAMissingCodeSection),
                 ("Folder input finds upper-case executables", UnpackSessionTests.FolderInputFindsUpperCaseExecutables),
+                ("The output keeps the input extension", UnpackSessionTests.TheOutputKeepsTheInputExtension),
                 ("Run report counts every outcome", UnpackSessionTests.ReportCountsEveryOutcome),
                 ("Session runs the plugin that claims", UnpackSessionPluginTests.AutomaticModeRunsThePluginThatClaims),
                 ("Session skips a plugin that does not claim", UnpackSessionPluginTests.AutomaticModeSkipsAPluginThatDoesNotClaim),

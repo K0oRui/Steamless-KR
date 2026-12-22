@@ -62,6 +62,7 @@ namespace Steamless.CLI
         {
             Console.WriteLine("Usage:");
             Console.WriteLine("    Steamless.CLI.exe [options] [file or folder]\n");
+            Console.WriteLine("Game.exe is written as Game.unpacked.exe in the same folder. Other extensions are kept.\n");
             Console.WriteLine("Options:");
             Console.WriteLine("    --detect         - Report the bitness, .bind section and matching plugin.");
             Console.WriteLine("                       An empty .bind is called out.");

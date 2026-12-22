@@ -27,6 +27,7 @@
 
 namespace Steamless.Unpacker.Common
 {
+    using System.IO;
     using API.Events;
     using API.Model;
     using API.PE;
@@ -34,9 +35,14 @@ namespace Steamless.Unpacker.Common
 
     public static class UnpackedOutput
     {
-        public static string PathFor(PeImage file)
+        /// <summary>
+        /// Puts `.unpacked` before the extension: `Game.exe` becomes `Game.unpacked.exe` and
+        /// `Game.bin` becomes `Game.unpacked.bin`.
+        /// </summary>
+        public static string PathFor(string inputPath)
         {
-            return file.FilePath + UnpackSession.OutputSuffix;
+            var extension = Path.GetExtension(inputPath);
+            return inputPath[..^extension.Length] + ".unpacked" + extension;
         }
 
         public static bool Write(
@@ -51,7 +57,7 @@ namespace Steamless.Unpacker.Common
             file.RebuildSections(!options.DontRealignSections);
             file.AddressOfEntryPoint = entryPoint;
 
-            var path = UnpackedOutput.PathFor(file);
+            var path = UnpackedOutput.PathFor(file.FilePath);
             if (!file.Save(path, options.RecalculateFileChecksum, realignSections: !options.DontRealignSections))
             {
                 logService.OnAddLogMessage(null, new LogMessageEventArgs(" --> Could not write the unpacked file.", LogMessageType.Error));

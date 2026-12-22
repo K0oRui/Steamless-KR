@@ -10,7 +10,7 @@
 
 # Steamless-KR
 
-Steamless-KR is a maintained fork of [atom0s/Steamless](https://github.com/atom0s/Steamless). It removes the SteamStub DRM wrapper from Steam games and applications. Point it at a protected executable and it writes the restored original next to it as `<name>.unpacked.exe`. It handles the SteamStub variants from 1.0 through 3.1, and picks the right unpacker for the file on its own.
+Steamless-KR is a maintained fork of [atom0s/Steamless](https://github.com/atom0s/Steamless). It removes the SteamStub DRM wrapper from Steam games and applications. Point it at a protected executable and it writes the restored original next to it, so `Game.exe` becomes `Game.unpacked.exe`. It handles the SteamStub variants from 1.0 through 3.1, and picks the right unpacker for the file on its own.
 
 The fork builds on the modernization work that first appeared in [TheReaperJay/Steamless](https://github.com/TheReaperJay/Steamless). Releases and plugins live in this repository, not upstream.
 
@@ -92,6 +92,11 @@ Steamless.CLI.exe --dumppayload --dumpdrmp "C:\Games\MyGame"
 | `--recalcchecksum` | Update the unpacked file's checksum. |
 
 A single file or a folder works as the input. A folder is walked for `.exe` files and every match goes through the same unpacker.
+
+The output lands next to the input. The extension stays the same: `Game.exe` becomes `Game.unpacked.exe`, and `Game.bin` becomes `Game.unpacked.bin`.
+
+> [!IMPORTANT]
+> Versions up to 5.3.0 added `.unpacked.exe` to the full name, as in `Game.exe.unpacked.exe` and `Game.bin.unpacked.exe`. A script or mod manager that looks for those names has to use the new ones. An old output left in the folder is not updated or removed, so delete it to avoid picking up a stale file.
 
 The exit code tells a script what happened. `0` means the file unpacked, `1` bad or missing arguments (running with no input at all also returns 1), `2` an input that does not exist, `3` no plugins loaded, `4` nothing claimed the file, and `5` a plugin claimed it and then failed. `--detect` returns `0` when it printed a report and `4` when a folder held no executables.
 
