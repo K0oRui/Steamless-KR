@@ -136,7 +136,8 @@ namespace Steamless.Unpacker.Common
 
         /// <summary>
         /// Removes `.bind` and picks the encrypted code section out of what is left. Returns true
-        /// with a null section when the caller says the section is not encrypted.
+        /// with a null section when the caller says the section is not encrypted. The section can have
+        /// no data in the file, as when a protector under SteamStub moved the code elsewhere.
         /// </summary>
         public static bool TryRemoveBindAndFindCodeSection(
             PeImage file,
@@ -156,7 +157,11 @@ namespace Steamless.Unpacker.Common
                 return true;
 
             codeSection = file.FindSectionAtRva(codeSectionRva);
-            return codeSection != null && codeSection.HasRawData;
+            if (codeSection != null)
+                return true;
+
+            logService.OnAddLogMessage(null, new LogMessageEventArgs(" --> Could not find the encrypted code section.", LogMessageType.Error));
+            return false;
         }
 
         public static bool TryDecryptCodeSection(
@@ -178,14 +183,13 @@ namespace Steamless.Unpacker.Common
             logService.OnAddLogMessage(null, new LogMessageEventArgs($" --> {codeSection.Name} is the main code section.", LogMessageType.Debug));
             logService.OnAddLogMessage(null, new LogMessageEventArgs($" --> {codeSection.Name} section is encrypted.", LogMessageType.Debug));
 
-            var sectionData = file.ReadSection(codeSection);
-
-            if (codeSection.SizeOfRawData == 0)
+            if (!codeSection.HasRawData)
             {
                 logService.OnAddLogMessage(null, new LogMessageEventArgs($" --> {codeSection.Name} section is empty, so there is nothing to decrypt.", LogMessageType.Debug));
                 return true;
             }
 
+            var sectionData = file.ReadSection(codeSection);
             var sectionOffset = file.FileOffsetFromRva(codeSection.VirtualAddress);
 
             if (!CodeSectionDecryptor.TryDecrypt(file, stolenBlock, sectionOffset, encryptedSize, sectionData, aesKey, aesIv, logService))

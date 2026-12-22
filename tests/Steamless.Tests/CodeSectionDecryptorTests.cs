@@ -1,6 +1,7 @@
 ﻿namespace Steamless.Tests
 {
     using System;
+    using Steamless.API.Events;
     using Steamless.API.Model;
     using Steamless.API.PE;
     using Steamless.API.Services;
@@ -80,6 +81,53 @@
                 Stub21Flow.TryRemoveBindAndDecryptCodeSection(file, payload, layout, BindSection.Open(file)!, new SteamlessOptions(), new LoggingService()),
                 "the 2.1 decrypt failed");
             Assert.SameBytes(plain, file.ReadSection(file.FindSection(".text")!), "the code section");
+        }
+
+        /// <summary>
+        /// VMProtect under SteamStub leaves `.text` with no data in the file while the header still
+        /// says it is encrypted.
+        /// </summary>
+        public static void TheV3FlowAcceptsACodeSectionWithoutData()
+        {
+            using var dir = new TestDirectory();
+            var data = PeBuilder.Build(true, null, new[]
+            {
+                (".text", 0x1000u, PeBuilder.Pattern(0x11, 0x200)),
+                (".vmp0", 0x2000u, PeBuilder.Pattern(0x22, 0x200)),
+                (".bind", 0x3000u, PeBuilder.Pattern(0x44, 0x200)),
+            });
+            PeBuilder.ClearSectionBody(data, true, 0);
+
+            var file = PeImage.Load(dir.Write("packed.exe", data)).Image!;
+            var log = new LoggingService();
+
+            Assert.True(
+                Stub3xFlow.TryRemoveBindAndFindCodeSection(file, BindSection.Open(file)!, new SteamlessOptions(), true, 0x1000, log, out var section),
+                "the empty code section was rejected");
+            Assert.Equal(".text", section.Name, "the code section");
+            Assert.True(
+                Stub3xFlow.TryDecryptCodeSection(file, section, true, 0x200, AesFixture.Key, AesFixture.Iv, new byte[AesFixture.BlockSize], log),
+                "the empty code section failed to decrypt");
+            Assert.SameBytes(PeBuilder.Pattern(0x22, 0x200), file.ReadSection(file.FindSection(".vmp0")!), "the section after it");
+        }
+
+        public static void TheV3FlowReportsAMissingCodeSection()
+        {
+            using var dir = new TestDirectory();
+            var file = PeImage.Load(dir.Write("packed.exe", PeBuilder.Build(true, null, new[]
+            {
+                (".text", 0x1000u, PeBuilder.Pattern(0x11, 0x200)),
+                (".bind", 0x2000u, PeBuilder.Pattern(0x44, 0x200)),
+            }))).Image!;
+
+            var log = new LoggingService();
+            var errors = 0;
+            log.AddLogMessage += (_, e) => errors += e.MessageType == LogMessageType.Error ? 1 : 0;
+
+            Assert.False(
+                Stub3xFlow.TryRemoveBindAndFindCodeSection(file, BindSection.Open(file)!, new SteamlessOptions(), true, 0x9000, log, out _),
+                "a missing code section was accepted");
+            Assert.Equal(1, errors, "errors logged");
         }
     }
 }

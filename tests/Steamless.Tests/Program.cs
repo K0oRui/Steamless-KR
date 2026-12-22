@@ -43,6 +43,8 @@
                 ("Code section AES rejects a partial block", AesHelperTests.DecryptRejectsAMisalignedSource),
                 ("Code section decrypt puts the stolen block back in front", CodeSectionDecryptorTests.DecryptsTheSection),
                 ("The 2.1 decrypt leaves the bytes after the encrypted data alone", CodeSectionDecryptorTests.TheV21FlowKeepsTheBytesAfterTheEncryptedData),
+                ("The 3.x flow accepts a code section without data", CodeSectionDecryptorTests.TheV3FlowAcceptsACodeSectionWithoutData),
+                ("The 3.x flow reports a missing code section", CodeSectionDecryptorTests.TheV3FlowReportsAMissingCodeSection),
                 ("Folder input finds upper-case executables", UnpackSessionTests.FolderInputFindsUpperCaseExecutables),
                 ("Run report counts every outcome", UnpackSessionTests.ReportCountsEveryOutcome),
                 ("Session runs the plugin that claims", UnpackSessionPluginTests.AutomaticModeRunsThePluginThatClaims),
