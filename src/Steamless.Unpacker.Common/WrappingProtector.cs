@@ -30,8 +30,9 @@ namespace Steamless.Unpacker.Common
     using API.PE;
 
     /// <summary>
-    /// Finds an Oreans protector applied on top of SteamStub. It erases the import names and
-    /// restores them at run time, so skipping it to the original entry point crashes the game.
+    /// Finds a protector applied on top of SteamStub. Its layer has to come off first. WinLicense
+    /// and Themida erase the import names and restore them at run time, so skipping to the original
+    /// entry point crashes the game. SecuROM takes over the entry point, which hides the stub header.
     /// </summary>
     public static class WrappingProtector
     {
@@ -39,14 +40,23 @@ namespace Steamless.Unpacker.Common
         {
             (".winlice", "WinLicense"),
             (".themida", "Themida"),
+            (".securom", "SecuROM"),
         };
 
-        /// <summary>Returns the protector's name, or null when the file has none of its sections.</summary>
+        /// <summary>
+        /// Returns the protector's name, or null when nothing wraps the stub. Packers append their
+        /// sections, so one that sits before `.bind` was applied first and SteamStub is the outer layer.
+        /// </summary>
         public static string Find(PeImage file)
         {
-            foreach (var (section, name) in Known)
+            var bind = file.FindSection(".bind");
+            if (bind == null)
+                return null;
+
+            foreach (var (sectionName, name) in Known)
             {
-                if (file.HasSection(section))
+                var section = file.FindSection(sectionName);
+                if (section != null && section.VirtualAddress > bind.VirtualAddress)
                     return name;
             }
 

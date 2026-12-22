@@ -102,7 +102,7 @@ Steamless-KR is not a general purpose Steam bypass tool. It:
 - Does not remove the Steamworks API integration (`steam_api.dll` / `steam_api64.dll`).
 - Does not include or distribute a Steamworks API emulator.
 - Does not handle Valve's CEG (Custom Executable Generation) DRM used on some older games.
-- Does not unpack a file that WinLicense or Themida protects on top of SteamStub. Steamless-KR names the protector in the log and writes no output.
+- Does not unpack a file that WinLicense, Themida or SecuROM protects on top of SteamStub. Steamless-KR names the protector in the log and writes no output.
 - Does not promote or encourage piracy.
 - Does not help bypass anti-cheat or other game protections.
 

@@ -48,6 +48,34 @@
             Assert.False(plugin.CanProcessFile(plain), "a .bind section without the prologue is not claimed");
         }
 
+        public static void SecuRomStopsTheUnpackOnlyOnTopOfTheStub()
+        {
+            using var dir = new TestDirectory();
+            var stub = Packed(PeBuilder.Pattern(0x11, 0x200))[1].Body;
+
+            var outer = Load(dir, "outer.exe", false, new[]
+            {
+                (".text", 0x1000u, PeBuilder.Pattern(0x11, 0x200)),
+                (".bind", 0x2000u, stub),
+                (".securom", 0x3000u, PeBuilder.Pattern(0x33, 0x200)),
+            });
+
+            Assert.Equal("SecuROM", WrappingProtector.Find(outer), "SecuROM after .bind wraps the stub");
+
+            var refused = new TestUnpacker();
+            Assert.False(refused.ProcessFile(outer, new SteamlessOptions()), "a wrapped file is not unpacked");
+            Assert.False(refused.ReachedHeader, "the unpack stopped before the stub header");
+
+            var inner = Load(dir, "inner.exe", false, new[]
+            {
+                (".text", 0x1000u, PeBuilder.Pattern(0x11, 0x200)),
+                (".securom", 0x2000u, PeBuilder.Pattern(0x33, 0x200)),
+                (".bind", 0x3000u, stub),
+            });
+
+            Assert.Equal<string?>(null, WrappingProtector.Find(inner), "SecuROM before .bind is under the stub");
+        }
+
         public static void AWinLicenseWrapperStopsTheUnpack()
         {
             using var dir = new TestDirectory();

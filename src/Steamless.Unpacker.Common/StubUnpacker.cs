@@ -95,7 +95,7 @@ namespace Steamless.Unpacker.Common
             var protector = WrappingProtector.Find(run.File);
             if (protector != null)
             {
-                this.Log($"This file is also protected with {protector}, which Steamless-KR can't unpack. {protector} removes the file's import names and only restores them while the game runs.", LogMessageType.Error);
+                this.Log($"This file is also protected with {protector}, applied on top of SteamStub. Steamless-KR can't unpack {protector}, and SteamStub can't be removed while it is there.", LogMessageType.Error);
                 return false;
             }
 

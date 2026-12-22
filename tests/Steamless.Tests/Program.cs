@@ -29,6 +29,7 @@
                 ("Pattern scan handles wildcards", PeHelpersTests.FindPatternHandlesWildcards),
                 ("The default claim looks for the bind prologue", StubUnpackerTests.TheDefaultClaimLooksForThePrologue),
                 ("The default claim rejects 64-bit files", StubUnpackerTests.TheDefaultClaimRejects64BitFiles),
+                ("SecuROM stops the unpack only when it wraps the stub", StubUnpackerTests.SecuRomStopsTheUnpackOnlyOnTopOfTheStub),
                 ("A WinLicense wrapper stops the unpack", StubUnpackerTests.AWinLicenseWrapperStopsTheUnpack),
                 ("A header window outside the file is rejected", StubUnpackerTests.AHeaderWindowOutsideTheFileIsRejected),
                 ("The header magic sits before the entry point", StubUnpackerTests.TheHeaderMagicSitsBeforeTheEntryPoint),
