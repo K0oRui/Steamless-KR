@@ -188,7 +188,7 @@ namespace Steamless.Unpacker.Common
 
             var sectionOffset = file.FileOffsetFromRva(codeSection.VirtualAddress);
 
-            if (!CodeSectionDecryptor.TryDecrypt(file, stolenBlock, sectionOffset, encryptedSize, encryptedSize, sectionData, aesKey, aesIv, logService))
+            if (!CodeSectionDecryptor.TryDecrypt(file, stolenBlock, sectionOffset, encryptedSize, sectionData, aesKey, aesIv, logService))
                 return false;
 
             file.ReplaceSection(codeSection, sectionData);

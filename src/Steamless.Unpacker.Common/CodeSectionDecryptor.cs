@@ -35,24 +35,23 @@ namespace Steamless.Unpacker.Common
     using System.Security.Cryptography;
 
     /// <summary>
-    /// The 3.x stubs encrypt the main code section with AES-CBC and move the first cipher block
-    /// into the header. Decrypting puts that block back in front of the section, so the two parts
+    /// The 2.1 and 3.x stubs encrypt the main code section with AES-CBC and move the first cipher block
+    /// out of it. Decrypting puts that block back in front of the section, so the two parts
     /// are one stream.
     /// </summary>
     public static class CodeSectionDecryptor
     {
         /// <summary>
-        /// Decrypts the section and writes <paramref name="outputSize"/> plaintext bytes into
-        /// <paramref name="destination"/>. The sizes differ because the stubs count what they leave
-        /// in the file: 3.x keeps every encrypted byte and wants the same count back, while 2.1
-        /// keeps one block fewer and expects the stolen block to make up the difference.
+        /// Decrypts the section and writes <paramref name="sourceSize"/> plaintext bytes into
+        /// <paramref name="destination"/>. With the stolen block in front, the stream is one block
+        /// longer than that. The extra block is padding, and writing it would overwrite the bytes
+        /// that follow the encrypted data, which can be code.
         /// </summary>
         public static bool TryDecrypt(
             PeImage file,
             byte[] stolenBlock,
             ulong sourceOffset,
             ulong sourceSize,
-            ulong outputSize,
             byte[] destination,
             byte[] aesKey,
             byte[] aesIv,
@@ -64,7 +63,7 @@ namespace Steamless.Unpacker.Common
                 return false;
             }
 
-            if (destination == null || outputSize > (ulong)destination.Length)
+            if (destination == null || sourceSize > (ulong)destination.Length)
             {
                 logService.OnAddLogMessage(null, new LogMessageEventArgs(" --> Encrypted code section is larger than the section data.", LogMessageType.Error));
                 return false;
@@ -81,7 +80,7 @@ namespace Steamless.Unpacker.Common
                     }
 
                     if (!aes.Decrypt(stolenBlock, source, (int)sourceSize,
-                                     destination, (int)outputSize, CipherMode.CBC, PaddingMode.None))
+                                     destination, (int)sourceSize, CipherMode.CBC, PaddingMode.None))
                     {
                         logService.OnAddLogMessage(null, new LogMessageEventArgs(" --> Could not decrypt the code section.", LogMessageType.Error));
                         return false;
